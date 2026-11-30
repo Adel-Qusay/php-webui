@@ -160,10 +160,10 @@ Edit `.env` if needed. The defaults work out of the box; the database file and e
 ### 4. Run locally
 
 ```bash
-php -S 127.0.0.1:8000 -t public
+php -S 127.0.0.1:8000 -t public router.php
 ```
 
-Open <http://127.0.0.1:8000>.
+Open <http://127.0.0.1:8000>. The included `router.php` serves assets directly and forwards clean routes such as `/api/chat/stream` to the front controller.
 
 > The document root **must** be `public/`. If you serve the project root directly, `.env`, `storage/`, and the SQLite database can be exposed. Ready-made configs are provided in [`.htaccess`](.htaccess) and [`nginx.conf.example`](nginx.conf.example).
 
@@ -297,6 +297,7 @@ php-webui/
 ├── templates/              PHP templates (layout, auth, settings, components)
 ├── storage/                SQLite DB, uploads, logs, app.key (not public)
 ├── docs/screenshots/       Screenshots used by this README
+├── router.php              Router for PHP's built-in development server
 ├── nginx.conf.example
 ├── .htaccess
 ├── composer.json
