@@ -1,0 +1,27 @@
+# Example Nginx Virtual Host Configuration for php-webui
+server {
+    listen 80;
+    server_name php-webui.test;
+    root "E:/laragon/www/php-webui/public";
+    index index.php;
+
+    charset utf-8;
+    client_max_body_size 10M;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass php_upstream;
+    }
+
+    # Block hidden files and internal directories if root is not set to public/
+    location ~ /\. {
+        deny all;
+    }
+    location ~ ^/(app|config|database|routes|storage|templates|vendor)/ {
+        deny all;
+    }
+}

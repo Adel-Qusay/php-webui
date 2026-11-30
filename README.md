@@ -1,0 +1,360 @@
+<div align="center">
+
+# PHP WebUI
+
+**A lightweight, self-hosted AI chat interface for small companies and organizations.**
+
+PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build step, no heavy frontend framework, no external database server.
+
+[![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![FlightPHP](https://img.shields.io/badge/FlightPHP-3.x-8B5CF6)](https://flightphp.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![License](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
+
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Who is it for?](#who-is-it-for)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Requirements](#requirements)
+- [Quick Start](#quick-start)
+- [First-Run Setup](#first-run-setup)
+- [Configuration](#configuration)
+- [Production Deployment](#production-deployment)
+- [External REST API](#external-rest-api)
+- [Project Structure](#project-structure)
+- [Security](#security)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+- [نبذة بالعربية](#نبذة-بالعربية)
+- [Credits](#credits)
+
+---
+
+## Overview
+
+PHP WebUI is a **single-tenant, self-hosted AI chat platform** that you can install on an ordinary PHP host in minutes. It connects to the AI providers you already pay for — OpenAI, Google Gemini, Anthropic Claude, Groq, xAI, OpenRouter, or any OpenAI-compatible endpoint — and gives your team one clean interface, one account system, and one place to manage API keys, models, and guardrails.
+
+Everything is stored locally in a single SQLite file. There is no telemetry, no third-party analytics, and no SaaS dependency: your conversations, uploads, and provider keys never leave your server.
+
+### Who is it for?
+
+PHP WebUI is designed for **small companies and organizations** that want AI chat under their own control without the cost and complexity of an enterprise platform:
+
+- **Small businesses and startups** (2–50 people) that need a shared AI workspace without per-seat SaaS fees.
+- **Non-profits, NGOs, and community organizations** that must keep sensitive data on their own infrastructure.
+- **Clinics, law firms, and professional offices** that want an internal assistant with a controlled system prompt and no data leaving the building.
+- **Schools, training centers, and research groups** that need several accounts on one budget-friendly server.
+- **Agencies and IT providers** that deploy and maintain a chat tool for multiple small clients.
+
+It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), behind a single domain, with an administrator who configures providers and modes once.
+
+> **Not** a multi-tenant SaaS platform, and not a replacement for a full enterprise AI gateway. It is intentionally small, readable, and easy to audit and modify.
+
+---
+
+## Features
+
+### Chat experience
+
+- **Real-time streaming** responses over Server-Sent Events (SSE) with stop, regenerate, and edit-message actions.
+- **Rich rendering**: Markdown, nested BBCode, pipe tables, task lists, and syntax-highlighted code blocks with one-click copy.
+- **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
+- **Private mode**: keep a conversation ephemeral so it is never written to the database.
+- **Searchable history** with rename, delete, and export to Markdown or JSON.
+- **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
+
+### AI engine
+
+- **7 provider drivers**: OpenAI, Google Gemini, Anthropic Claude, Groq, xAI Grok, OpenRouter, and any custom OpenAI-compatible API.
+- **5 configurable modes** — `Fast`, `Build`, `Auto`, `Expert`, `Heavy` — each mapped to a provider, model, temperature, and system prompt.
+- **Per-chat overrides**: users can pick a different active provider/model for a single conversation.
+- **Global system prompt** guardrails applied before modes and API calls (caller-supplied system messages are ignored).
+- **Token and speed accounting** per message, plus usage statistics in the admin panel.
+
+### Administration
+
+- Branding: site name, logo, favicon, footer text.
+- Provider management: endpoints, encrypted keys, model lists, timeouts, connection tests.
+- Mode management: map each mode to a provider/model and edit its prompt and temperature.
+- User management: create, rename, change role, activate/deactivate accounts.
+- Maintenance mode with a custom message.
+- Registration toggle and platform-wide settings.
+- External REST API toggle with a rotatable bearer token.
+
+### Security
+
+- PDO prepared statements everywhere (no string-concatenated SQL).
+- CSRF tokens on every state-changing request.
+- `HttpOnly`, `SameSite=Lax` session cookies; session ID regenerated on login.
+- Provider API keys encrypted at rest (Sodium `secretbox` with AES-256-GCM fallback).
+- SSRF guard for provider endpoints (scheme validation, private-IP blocking, DNS pinning).
+- Fixed-window rate limiting for auth, chat, and the external API.
+- Security headers: CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
+- Output escaping in PHP templates plus a server-side and client-side sanitizing renderer.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Language | PHP 8.1+ |
+| Framework | FlightPHP 3.x |
+| Database | SQLite 3 (PDO, WAL mode) |
+| Frontend | Bootstrap 5.3, Bootstrap Icons, AlertifyJS, Highlight.js |
+| JavaScript | Vanilla ES2020+ modules (no bundler) |
+| Styling | Hand-written CSS with custom properties |
+| Web server | Apache (`.htaccess`) or Nginx (`nginx.conf.example`) |
+| Dependencies | Composer (PSR-4 autoloading) |
+
+---
+
+## Requirements
+
+- **PHP 8.1 or newer** with: `pdo_sqlite`, `sqlite3`, `curl`, `openssl`, `mbstring`, `fileinfo`, `json`
+  (`sodium` strongly recommended for API-key encryption)
+- **Composer 2**
+- Apache with `mod_rewrite`, Nginx with PHP-FPM, or the PHP built-in server for local testing
+- Write access to `storage/` for the web-server user
+
+Check your PHP setup:
+
+```bash
+php -v
+php -m | findstr /i "pdo_sqlite curl openssl mbstring fileinfo sodium"   # Windows
+php -m | grep -Ei "pdo_sqlite|curl|openssl|mbstring|fileinfo|sodium"     # Linux/macOS
+```
+
+---
+
+## Quick Start
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/Adel-Qusay/php-webui.git
+cd php-webui
+```
+
+### 2. Install dependencies
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+### 3. Configure the environment
+
+```bash
+cp .env.example .env      # Windows: copy .env.example .env
+```
+
+Edit `.env` if needed. The defaults work out of the box; the database file and encryption key are created automatically on first run.
+
+### 4. Run locally
+
+```bash
+php -S 127.0.0.1:8000 -t public
+```
+
+Open <http://127.0.0.1:8000>.
+
+> The document root **must** be `public/`. If you serve the project root directly, `.env`, `storage/`, and the SQLite database can be exposed. Ready-made configs are provided in [`.htaccess`](.htaccess) and [`nginx.conf.example`](nginx.conf.example).
+
+### 5. First-run setup
+
+1. The first account you create becomes the **administrator**.
+2. Open **Settings → AI Providers** and paste your provider API key.
+3. Enable the provider, then map **Settings → Modes** to the models you want.
+4. Consider turning registration off (`ALLOW_REGISTRATION=false` or the admin toggle) once your team is created.
+
+---
+
+## Configuration
+
+All settings live in `.env`:
+
+| Variable | Default | Description |
+|---|---|---|
+| `APP_NAME` | `PHP WebUI` | Fallback application name (the admin **Platform Name** overrides it in the UI). |
+| `APP_ENV` | `production` | `production` or `local`. |
+| `APP_DEBUG` | `false` | Never enable in production. |
+| `APP_URL` | `http://localhost` | Public base URL, used for absolute links. |
+| `APP_KEY` | *(empty)* | Optional 32+ char secret. If empty, a key is generated in `storage/app.key`. |
+| `ALLOW_REGISTRATION` | `true` | Allow self-service sign-ups after the admin exists. |
+| `DB_PATH` | `storage/database/php-webui.sqlite` | SQLite file path (relative to the project root or absolute). |
+| `MAX_UPLOAD_BYTES` | `5242880` | Maximum upload size (5 MB). |
+| `RATE_LIMIT_CHAT_PER_MIN` | `30` | Chat requests allowed per minute per IP. |
+| `RATE_LIMIT_AUTH_PER_MIN` | `10` | Login/registration attempts per minute per IP. |
+| `RATE_LIMIT_API_PER_MIN` | `60` | External API requests per minute per IP. |
+
+Platform settings (site name, logo, registration toggle, maintenance mode, external API, provider keys) are stored in the database and managed from the admin panel.
+
+---
+
+## Production Deployment
+
+### Nginx
+
+An example virtual host is provided in [`nginx.conf.example`](nginx.conf.example). The essentials:
+
+```nginx
+root /var/www/php-webui/public;
+index index.php;
+
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+
+location ~ \.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass php_upstream;
+}
+
+location ~ ^/(app|config|database|routes|storage|templates|vendor)/ { deny all; }
+location ~ /\. { deny all; }
+```
+
+### Apache
+
+Point `DocumentRoot` to `public/` and make sure `mod_rewrite` and `AllowOverride All` are enabled. The included [`public/.htaccess`](public/.htaccess) handles routing, and the root [`.htaccess`](.htaccess) blocks internal directories.
+
+### Permissions
+
+```bash
+chown -R www-data:www-data storage
+chmod -R 750 storage
+```
+
+`storage/database/`, `storage/uploads/`, `storage/logs/`, and `storage/app.key` must be writable by PHP but **never** publicly served.
+
+### Hardening checklist
+
+- [ ] Serve over HTTPS only and keep the document root on `public/`.
+- [ ] Set `APP_ENV=production` and `APP_DEBUG=false`.
+- [ ] Keep `storage/app.key` backed up and out of version control (it decrypts provider keys).
+- [ ] Back up `storage/database/php-webui.sqlite` regularly (stop writes or use `sqlite3 .backup`).
+- [ ] Disable registration after creating your team.
+- [ ] Restrict admin accounts and rotate provider keys periodically.
+- [ ] Add fail2ban or a reverse-proxy rate limit in front of `/api/auth/*`.
+
+---
+
+## External REST API
+
+Enable the API in **Settings → Platform & API**, generate a bearer token, then call the OpenAI-compatible endpoint:
+
+```bash
+curl -X POST https://chat.example.com/api/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o-mini",
+    "mode": "fast",
+    "messages": [
+      { "role": "user", "content": "Summarize our refund policy in two lines." }
+    ]
+  }'
+```
+
+Request fields:
+
+| Field | Required | Notes |
+|---|---|---|
+| `messages` | one of | Array of `{role, content}`. The `system` role is ignored on purpose. |
+| `prompt` | one of | Shorthand for a single user message. |
+| `model` | no | Model override; falls back to the selected mode/provider default. |
+| `mode` | no | One of `fast`, `build`, `auto`, `expert`, `heavy`. |
+| `provider_id` | no | Force a specific configured provider. |
+
+The response follows the OpenAI `chat.completion` shape (`choices[0].message.content`, `usage.total_tokens`).
+
+---
+
+## Project Structure
+
+```text
+php-webui/
+├── app/
+│   ├── Controllers/        Auth, Chat, Settings, Upload, Api
+│   ├── Models/             User, Conversation, Message, Provider, Settings, AppSettings, Attachment
+│   ├── Services/
+│   │   ├── AI/             ProviderManager + OpenAI/Gemini/Claude adapters
+│   │   ├── Security/       Session, Crypto, RateLimiter, SsrfGuard, InputValidator
+│   │   └── ContentRenderer/Server-side Markdown/BBCode renderer
+│   ├── Middleware/         AuthMiddleware (session, CSRF, roles, rate limits)
+│   └── Helpers/            Database, Env, Response, Logger, I18n
+├── config/app.php          Central configuration
+├── database/migrations/    SQL migrations (auto-applied)
+├── public/                 Document root (index.php, assets/)
+├── routes/web.php          Route definitions
+├── templates/              PHP templates (layout, auth, settings, components)
+├── storage/                SQLite DB, uploads, logs, app.key (not public)
+├── docs/screenshots/       Screenshots used by this README
+├── nginx.conf.example
+├── .htaccess
+├── composer.json
+└── README.md
+```
+
+Data flow: `public/index.php` → FlightPHP router → controller → model/service → SQLite, with templates rendering the shell and JSON/SSE endpoints driving the UI.
+
+---
+
+## Security
+
+Please **do not** open public issues for security problems — see [SECURITY.md](SECURITY.md) for the private reporting process.
+
+Operational notes:
+
+- Provider API keys are encrypted with a key in `storage/app.key`. Losing that file means re-entering every provider key; leaking it means rotating them.
+- Uploads are validated by MIME type and extension, but they are still user content: keep `storage/uploads/` outside the document root.
+- The external API token is stored as a SHA-256 hash and shown only once at generation time.
+
+---
+
+## Roadmap
+
+Planned and welcome contributions:
+
+- Password change and reset flows, plus optional TOTP two-factor authentication.
+- Enforced per-user / per-organization token quotas (currently tracked, not enforced).
+- Automated tests (PHPUnit) and CI (PHPStan, PHP-CS-Fixer).
+- Docker image and a one-command deployment recipe.
+- Self-hosted frontend assets (removing the CDN dependency) with Subresource Integrity.
+- Conversation pagination and context-window management for long chats.
+
+---
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, keep the stack lightweight (no npm, no heavy frameworks), and open a pull request against `main`.
+
+```bash
+composer install
+php -l app/Controllers/ChatController.php   # syntax check any file you touch
+```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+---
+
+## نبذة بالعربية
+
+**PHP WebUI** واجهة محادثة ذكاء اصطناعي خفيفة تُثبَّت على استضافة PHP عادية، وتوجَّه أساسًا إلى **الشركات الصغيرة والمنظمات** التي تريد استخدام الذكاء الاصطناعي مع الحفاظ على بياناتها داخل خوادمها. تعمل مع OpenAI وGemini وClaude وGroq وxAI وOpenRouter وأي واجهة متوافقة مع OpenAI، وتدعم البث المباشر للردود، والمرفقات (صور وPDF)، والوضع الخاص، ووضع لوحة تحكم لإدارة المزوّدين والنماذج والمستخدمين. كل البيانات تُخزَّن محليًا في ملف SQLite واحد، دون أي تتبّع أو خدمة سحابية خارجية.
+
+---
+
+## Credits
+
+**PHP WebUI** — Developed by [AQ](https://github.com/Adel-Qusay).

@@ -1,0 +1,49 @@
+{
+    "name": "adelqusay/php-webui",
+    "description": "Lightweight self-hosted AI chat UI for small companies and organizations, built with FlightPHP, SQLite, and Bootstrap 5",
+    "type": "project",
+    "license": "MIT",
+    "keywords": [
+        "ai",
+        "chat",
+        "llm",
+        "openai",
+        "gemini",
+        "claude",
+        "self-hosted",
+        "flightphp",
+        "sqlite",
+        "php"
+    ],
+    "homepage": "https://github.com/Adel-Qusay/php-webui",
+    "authors": [
+        {
+            "name": "Adel Qusay",
+            "homepage": "https://github.com/Adel-Qusay"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/Adel-Qusay/php-webui/issues",
+        "source": "https://github.com/Adel-Qusay/php-webui"
+    },
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-curl": "*",
+        "ext-openssl": "*",
+        "ext-fileinfo": "*",
+        "flightphp/core": "^3.19"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}

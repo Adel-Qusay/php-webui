@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Planned
+
+- Password change / reset and optional TOTP two-factor authentication.
+- Enforced token quotas per user and per organization.
+- PHPUnit test suite, PHPStan static analysis, and broader CI coverage.
+- Docker image and deployment recipe.
+- Self-hosted frontend assets with Subresource Integrity.
+
+## [1.0.0] - 2026-11-30
+
+### Added
+
+- Self-hosted AI chat UI on FlightPHP 3 and SQLite, with SSE streaming.
+- Provider drivers for OpenAI, Google Gemini, Anthropic Claude, Groq, xAI Grok, OpenRouter, and custom OpenAI-compatible APIs.
+- Five configurable modes (Fast, Build, Auto, Expert, Heavy) with per-mode provider, model, temperature, and system prompt.
+- Markdown/BBCode rendering with syntax highlighting, tables, and task lists.
+- Image, PDF, and text attachments with a per-user file library.
+- Private (non-persisted) chats, conversation search, rename, delete, and export.
+- Admin panel: branding, providers, modes, users, maintenance mode, statistics, and external REST API.
+- Security layer: CSRF protection, hardened sessions, encrypted provider keys, SSRF guard, rate limiting, and security headers.
+- English, Arabic (RTL), and French interfaces with dark, light, and system themes.
+
+[Unreleased]: https://github.com/Adel-Qusay/php-webui/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Adel-Qusay/php-webui/releases/tag/v1.0.0

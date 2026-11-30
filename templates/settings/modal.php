@@ -1,0 +1,291 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Services\Security\InputValidator;
+
+$esc = static fn (string $v): string => InputValidator::esc($v);
+$isAdmin = ($user['role'] ?? '') === 'admin';
+$userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'UTF-8'), 'UTF-8');
+?>
+<!-- Settings Modal -->
+<div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg ec-settings-dialog">
+        <div class="modal-content ec-settings-modal">
+            <div class="ec-settings-layout">
+                <nav class="ec-settings-nav" aria-label="<?= $esc($i18n['settings']) ?>">
+                    <div class="ec-settings-nav-header">
+                        <span class="fw-semibold" id="settingsModalTitle" data-i18n="settings"><?= $esc($i18n['settings']) ?></span>
+                        <button type="button" class="btn-close ec-btn-close d-md-none" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
+                    </div>
+                    <div class="ec-settings-tabs" id="settingsTabs">
+                        <button type="button" class="ec-settings-tab is-active" data-settings-tab="appearance">
+                            <i class="bi bi-circle-half"></i>
+                            <span data-i18n="appearance"><?= $esc($i18n['appearance']) ?></span>
+                        </button>
+                        <button type="button" class="ec-settings-tab" data-settings-tab="statistics">
+                            <i class="bi bi-bar-chart-line"></i>
+                            <span data-i18n="statistics"><?= $esc($i18n['statistics']) ?></span>
+                        </button>
+                        <button type="button" class="ec-settings-tab" data-settings-tab="account">
+                            <i class="bi bi-person-circle"></i>
+                            <span data-i18n="account"><?= $esc($i18n['account']) ?></span>
+                        </button>
+                        <?php if ($isAdmin): ?>
+                            <div class="ec-settings-divider"></div>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="providers">
+                                <i class="bi bi-cpu"></i>
+                                <span data-i18n="providers"><?= $esc($i18n['providers']) ?></span>
+                            </button>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="modes">
+                                <i class="bi bi-sliders"></i>
+                                <span data-i18n="modes"><?= $esc($i18n['modes']) ?></span>
+                            </button>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="platform">
+                                <i class="bi bi-shield-lock"></i>
+                                <span data-i18n="api_and_rules"><?= $esc($i18n['api_and_rules']) ?></span>
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </nav>
+
+                <div class="ec-settings-content">
+                    <div class="ec-settings-content-header">
+                        <h2 class="ec-settings-pane-title" id="settingsPaneTitle" data-i18n="appearance"><?= $esc($i18n['appearance']) ?></h2>
+                        <button type="button" class="btn-close ec-btn-close d-none d-md-inline-block" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
+                    </div>
+
+                    <!-- Appearance (Theme, Language, Font + Admin Branding & Maintenance) -->
+                    <div class="ec-settings-pane" data-settings-pane="appearance">
+                        <div class="ec-setting-group mb-3">
+                            <div class="ec-setting-row">
+                                <div class="ec-setting-name" data-i18n="theme"><?= $esc($i18n['theme']) ?></div>
+                                <select id="settingThemeSelect" class="form-select form-select-sm ec-select-compact">
+                                    <option value="dark" <?= $settings['theme'] === 'dark' ? 'selected' : '' ?> data-i18n="theme_dark"><?= $esc($i18n['theme_dark']) ?></option>
+                                    <option value="light" <?= $settings['theme'] === 'light' ? 'selected' : '' ?> data-i18n="theme_light"><?= $esc($i18n['theme_light']) ?></option>
+                                    <option value="system" <?= $settings['theme'] === 'system' ? 'selected' : '' ?> data-i18n="theme_system"><?= $esc($i18n['theme_system']) ?></option>
+                                </select>
+                            </div>
+                            <div class="ec-setting-row">
+                                <div class="ec-setting-name" data-i18n="language"><?= $esc($i18n['language']) ?></div>
+                                <select id="settingLangSelect" class="form-select form-select-sm ec-select-compact">
+                                    <option value="en" <?= $settings['language'] === 'en' ? 'selected' : '' ?>>English (LTR)</option>
+                                    <option value="ar" <?= $settings['language'] === 'ar' ? 'selected' : '' ?>>العربية (RTL)</option>
+                                    <option value="fr" <?= $settings['language'] === 'fr' ? 'selected' : '' ?>>Français (LTR)</option>
+                                </select>
+                            </div>
+                            <div class="ec-setting-row">
+                                <div class="ec-setting-name" data-i18n="font_family"><?= $esc($i18n['font_family']) ?></div>
+                                <select id="settingFontSelect" class="form-select form-select-sm ec-select-compact">
+                                    <?php foreach ($fontsList as $fName): ?>
+                                        <option value="<?= $esc($fName) ?>" <?= $settings['font'] === $fName ? 'selected' : '' ?>><?= $esc($fName) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="ec-setting-row ec-font-preview-row">
+                                <div class="ec-font-preview" id="fontPreviewText" data-i18n="font_preview">
+                                    <?= $esc($i18n['font_preview']) ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <?php if ($isAdmin): ?>
+                            <div class="ec-provider-card">
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminSiteName" data-i18n="site_name"><?= $esc($i18n['site_name']) ?></label>
+                                    <input type="text" class="form-control form-control-sm ec-input" id="adminSiteName" maxlength="60">
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" data-i18n="site_logo"><?= $esc($i18n['site_logo']) ?></label>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <img src="" alt="Logo" id="adminLogoPreview" class="ec-brand-logo d-none">
+                                        <input type="file" id="adminLogoInput" class="d-none" accept=".png,.jpg,.jpeg,.webp,.svg">
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadLogoBtn" data-i18n="upload_logo">
+                                            <?= $esc($i18n['upload_logo']) ?>
+                                        </button>
+                                        <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveLogoBtn" data-i18n="remove_logo">
+                                            <?= $esc($i18n['remove_logo']) ?>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" data-i18n="favicon"><?= $esc($i18n['favicon']) ?></label>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <img src="" alt="Favicon" id="adminFaviconPreview" class="ec-brand-logo d-none">
+                                        <input type="file" id="adminFaviconInput" class="d-none" accept=".ico,.png,.svg">
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadFaviconBtn" data-i18n="upload_favicon">
+                                            <?= $esc($i18n['upload_favicon']) ?>
+                                        </button>
+                                        <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveFaviconBtn" data-i18n="remove_favicon">
+                                            <?= $esc($i18n['remove_favicon']) ?>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminFooterText" data-i18n="footer_text"><?= $esc($i18n['footer_text']) ?></label>
+                                    <input type="text" class="form-control form-control-sm ec-input" id="adminFooterText" maxlength="300" placeholder="...">
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="ec-setting-name" data-i18n="maintenance_mode"><?= $esc($i18n['maintenance_mode']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminMaintenanceMode">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminMaintenanceMessage" data-i18n="maintenance_message"><?= $esc($i18n['maintenance_message']) ?></label>
+                                    <input type="text" class="form-control form-control-sm ec-input" id="adminMaintenanceMessage" maxlength="300" placeholder="...">
+                                </div>
+
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveAppearanceBrandingBtn" data-i18n="save">
+                                        <?= $esc($i18n['save']) ?>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Statistics -->
+                    <div class="ec-settings-pane d-none" data-settings-pane="statistics">
+                        <div id="statsContainer" class="ec-admin-list">
+                            <div class="text-secondary small">...</div>
+                        </div>
+                    </div>
+
+                    <!-- Account -->
+                    <div class="ec-settings-pane d-none" data-settings-pane="account">
+                        <div class="ec-setting-group">
+                            <div class="ec-setting-row">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="ec-avatar-circle ec-avatar-lg"><?= $esc($userInitial) ?></span>
+                                    <div>
+                                        <div class="ec-setting-name"><?= $esc((string) $user['name']) ?></div>
+                                        <div class="ec-setting-desc"><?= $esc((string) $user['email']) ?></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm ec-btn-outline" id="signOutBtn" data-i18n="sign_out">
+                                    <?= $esc($i18n['sign_out']) ?>
+                                </button>
+                            </div>
+                            <div class="ec-setting-row">
+                                <span class="ec-setting-name" data-i18n="account"><?= $esc($i18n['account']) ?></span>
+                                <span class="ec-role-pill"><?= $esc(($user['role'] === 'admin') ? $i18n['role_admin'] : $i18n['role_user']) ?></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if ($isAdmin): ?>
+                        <!-- AI Providers (Admin only) -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="providers">
+                            <div class="d-flex justify-content-end mb-2">
+                                <button type="button" class="btn btn-sm ec-btn-outline" id="addCustomProviderBtn">
+                                    <i class="bi bi-plus-lg"></i>
+                                    <span data-i18n="add_provider"><?= $esc($i18n['add_provider']) ?></span>
+                                </button>
+                            </div>
+                            <div id="adminProvidersList" class="ec-admin-list"></div>
+                        </div>
+
+                        <!-- Modes (Admin only) -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="modes">
+                            <div id="adminModesList" class="ec-admin-list"></div>
+                            <div class="mt-3 d-flex justify-content-end">
+                                <button type="button" class="btn btn-sm ec-btn-accent" id="saveModesBtn" data-i18n="save">
+                                    <?= $esc($i18n['save']) ?>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- API & Guardrails (Admin only) -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="platform">
+                            <div class="ec-admin-list">
+                                <div class="ec-provider-card">
+                                    <div class="mb-3">
+                                        <label class="ec-label" for="adminGlobalSystemPrompt" data-i18n="global_system_prompt"><?= $esc($i18n['global_system_prompt']) ?></label>
+                                        <textarea rows="3" class="form-control form-control-sm ec-input" id="adminGlobalSystemPrompt" maxlength="8000" placeholder="..."></textarea>
+                                        <div class="ec-setting-desc mt-1" data-i18n="global_system_prompt_hint"><?= $esc($i18n['global_system_prompt_hint']) ?></div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <span class="ec-setting-name" data-i18n="show_token_counter"><?= $esc($i18n['show_token_counter']) ?></span>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="adminShowTokenCounter">
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <span class="ec-setting-name">Allow Public Registration</span>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="adminAllowRegistration">
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="ec-label" for="adminDailyTokenLimit">Daily Token Limit per User (0 = unlimited)</label>
+                                        <input type="number" min="0" class="form-control form-control-sm ec-input" id="adminDailyTokenLimit" value="0">
+                                    </div>
+
+                                    <div class="ec-settings-divider my-3"></div>
+
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <strong class="small" data-i18n="external_api"><?= $esc($i18n['external_api']) ?></strong>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="adminExternalApiEnabled">
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="ec-label" data-i18n="external_api_endpoint"><?= $esc($i18n['external_api_endpoint']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminExternalApiEndpoint" readonly>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="ec-label" data-i18n="external_api_key"><?= $esc($i18n['external_api_key']) ?></label>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="ec-role-pill" id="adminApiKeyPrefix">—</span>
+                                            <button type="button" class="btn btn-sm ec-btn-outline" id="adminGenerateApiKeyBtn" data-i18n="generate_api_key">
+                                                <?= $esc($i18n['generate_api_key']) ?>
+                                            </button>
+                                        </div>
+                                        <div class="mt-2 d-none" id="adminNewApiKeyBox">
+                                            <div class="ec-setting-desc mb-1" data-i18n="api_key_copy_once"><?= $esc($i18n['api_key_copy_once']) ?></div>
+                                            <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminNewApiKeyValue" readonly>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-3 d-flex justify-content-end">
+                                        <button type="button" class="btn btn-sm ec-btn-accent" id="savePlatformBtn" data-i18n="save">
+                                            <?= $esc($i18n['save']) ?>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="ec-provider-card">
+                                    <div class="fw-semibold small mb-2">Users</div>
+                                    <div id="adminUsersList" class="ec-setting-group"></div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Library Modal -->
+<div class="modal fade" id="libraryModal" tabindex="-1" aria-labelledby="libraryModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content ec-settings-modal">
+            <div class="modal-header border-bottom border-secondary-subtle">
+                <h5 class="modal-title fs-6 fw-semibold" id="libraryModalTitle" data-i18n="library"><?= $esc($i18n['library']) ?></h5>
+                <button type="button" class="btn-close ec-btn-close" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
+            </div>
+            <div class="modal-body" id="libraryListBody"></div>
+        </div>
+    </div>
+</div>

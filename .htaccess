@@ -1,0 +1,8 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(app|config|database|routes|storage|templates|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(\.env|\.env\.example|\.gitignore|composer\.json|composer\.lock|README\.md)$ - [F,L,NC]
+    RewriteRule ^$ public/index.php [L]
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

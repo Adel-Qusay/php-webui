@@ -1,0 +1,1832 @@
+(() => {
+    'use strict';
+
+    const bootEl = document.getElementById('app-bootstrap');
+    const boot = bootEl ? JSON.parse(bootEl.textContent || '{}') : {};
+    const basePath = boot.basePath || '';
+    const useQueryRoute = Boolean(boot.useQueryRoute);
+    const csrfToken = boot.csrfToken || '';
+    const R = window.phpWebUIRenderer;
+
+    function apiUrl(path) {
+        if (!useQueryRoute) {
+            return `${basePath}${path}`;
+        }
+        const qIdx = path.indexOf('?');
+        const route = qIdx >= 0 ? path.slice(0, qIdx) : path;
+        const extra = qIdx >= 0 ? `&${path.slice(qIdx + 1)}` : '';
+        return `${basePath}/index.php?_route=${encodeURIComponent(route)}${extra}`;
+    }
+
+    const state = {
+        user: boot.user || {},
+        settings: boot.settings || { theme: 'dark', language: 'en', font: 'Inter', sidebar_open: 1, active_mode: 'fast' },
+        branding: boot.branding || { site_name: 'PHP WebUI', has_logo: false, footer_text: '', show_token_counter: true },
+        i18n: boot.i18n || {},
+        dir: boot.dir || 'ltr',
+        fonts: boot.fonts || {},
+        conversations: Array.isArray(boot.conversations) ? boot.conversations : [],
+        conversationsTotal: Number(boot.conversationsTotal || 0),
+        providers: Array.isArray(boot.providers) ? boot.providers : [],
+        modes: Array.isArray(boot.modes) ? boot.modes : [],
+        activeConversationId: null,
+        messages: [],
+        pendingAttachments: [],
+        selectedProviderId: null,
+        selectedModelName: '',
+        isPrivate: false,
+        searchQuery: '',
+        isStreaming: false,
+        abortController: null,
+        userScrolledUp: false,
+        adminConfigLoaded: false,
+        adminProviders: [],
+        adminModes: [],
+        adminDrivers: {},
+        adminPlatform: {},
+    };
+
+    const el = {
+        sidebar: document.getElementById('ecSidebar'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        sidebarCollapseBtn: document.getElementById('sidebarCollapseBtn'),
+        topbarSidebarBtn: document.getElementById('topbarSidebarBtn'),
+        sidebarSearchToggle: document.getElementById('sidebarSearchToggle'),
+        topbarSearchBtn: document.getElementById('topbarSearchBtn'),
+        topbarNewChatBtn: document.getElementById('topbarNewChatBtn'),
+        sidebarSearchBox: document.getElementById('sidebarSearchBox'),
+        chatSearchInput: document.getElementById('chatSearchInput'),
+        newChatBtn: document.getElementById('newChatBtn'),
+        libraryBtn: document.getElementById('libraryBtn'),
+        chatList: document.getElementById('chatList'),
+        showMoreWrap: document.getElementById('showMoreWrap'),
+        showMoreBtn: document.getElementById('showMoreBtn'),
+        openSettingsBtn: document.getElementById('openSettingsBtn'),
+        openSettingsAccountBtn: document.getElementById('openSettingsAccountBtn'),
+        bannerOpenProvidersBtn: document.getElementById('bannerOpenProvidersBtn'),
+        noProviderBanner: document.getElementById('noProviderBanner'),
+        privateToggleBtn: document.getElementById('privateToggleBtn'),
+        activeModelBadgeText: document.getElementById('activeModelBadgeText'),
+        welcomeStage: document.getElementById('welcomeStage'),
+        welcomeComposerSlot: document.getElementById('welcomeComposerSlot'),
+        chatStage: document.getElementById('chatStage'),
+        chatComposerSlot: document.getElementById('chatComposerSlot'),
+        composerShell: document.getElementById('composerShell'),
+        messagesScroll: document.getElementById('messagesScroll'),
+        messagesContainer: document.getElementById('messagesContainer'),
+        attachmentChips: document.getElementById('attachmentChips'),
+        fileAttachInput: document.getElementById('fileAttachInput'),
+        attachBtn: document.getElementById('attachBtn'),
+        promptInput: document.getElementById('promptInput'),
+        modeTriggerBtn: document.getElementById('modeTriggerBtn'),
+        activeModeLabel: document.getElementById('activeModeLabel'),
+        modeMenu: document.getElementById('modeMenu'),
+        modeOptionsList: document.getElementById('modeOptionsList'),
+        modelSelect: document.getElementById('modelSelect'),
+        micBtn: document.getElementById('micBtn'),
+        sendBtn: document.getElementById('sendBtn'),
+        sendBtnIcon: document.getElementById('sendBtnIcon'),
+        settingsModalEl: document.getElementById('settingsModal'),
+        settingsTabs: document.getElementById('settingsTabs'),
+        settingsPaneTitle: document.getElementById('settingsPaneTitle'),
+        settingThemeSelect: document.getElementById('settingThemeSelect'),
+        settingLangSelect: document.getElementById('settingLangSelect'),
+        settingFontSelect: document.getElementById('settingFontSelect'),
+        fontPreviewText: document.getElementById('fontPreviewText'),
+        signOutBtn: document.getElementById('signOutBtn'),
+        adminProvidersList: document.getElementById('adminProvidersList'),
+        adminModesList: document.getElementById('adminModesList'),
+        addCustomProviderBtn: document.getElementById('addCustomProviderBtn'),
+        saveModesBtn: document.getElementById('saveModesBtn'),
+        topbarBrandLogo: document.getElementById('topbarBrandLogo'),
+        topbarBrandName: document.getElementById('topbarBrandName'),
+        faviconLink: document.getElementById('faviconLink'),
+        appFooter: document.getElementById('appFooter'),
+        statsContainer: document.getElementById('statsContainer'),
+        adminSiteName: document.getElementById('adminSiteName'),
+        adminLogoPreview: document.getElementById('adminLogoPreview'),
+        adminLogoInput: document.getElementById('adminLogoInput'),
+        adminUploadLogoBtn: document.getElementById('adminUploadLogoBtn'),
+        adminRemoveLogoBtn: document.getElementById('adminRemoveLogoBtn'),
+        adminFaviconPreview: document.getElementById('adminFaviconPreview'),
+        adminFaviconInput: document.getElementById('adminFaviconInput'),
+        adminUploadFaviconBtn: document.getElementById('adminUploadFaviconBtn'),
+        adminRemoveFaviconBtn: document.getElementById('adminRemoveFaviconBtn'),
+        adminMaintenanceMode: document.getElementById('adminMaintenanceMode'),
+        adminMaintenanceMessage: document.getElementById('adminMaintenanceMessage'),
+        saveAppearanceBrandingBtn: document.getElementById('saveAppearanceBrandingBtn'),
+        adminGlobalSystemPrompt: document.getElementById('adminGlobalSystemPrompt'),
+        adminFooterText: document.getElementById('adminFooterText'),
+        adminShowTokenCounter: document.getElementById('adminShowTokenCounter'),
+        adminExternalApiEnabled: document.getElementById('adminExternalApiEnabled'),
+        adminExternalApiEndpoint: document.getElementById('adminExternalApiEndpoint'),
+        adminApiKeyPrefix: document.getElementById('adminApiKeyPrefix'),
+        adminGenerateApiKeyBtn: document.getElementById('adminGenerateApiKeyBtn'),
+        adminNewApiKeyBox: document.getElementById('adminNewApiKeyBox'),
+        adminNewApiKeyValue: document.getElementById('adminNewApiKeyValue'),
+        savePlatformBtn: document.getElementById('savePlatformBtn'),
+        libraryModalEl: document.getElementById('libraryModal'),
+        libraryListBody: document.getElementById('libraryListBody'),
+    };
+
+    const settingsModal = el.settingsModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(el.settingsModalEl)
+        : null;
+    const libraryModal = el.libraryModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(el.libraryModalEl)
+        : null;
+
+    if (typeof alertify !== 'undefined') {
+        alertify.set('notifier', 'position', 'top-center');
+        alertify.defaults.theme.ok = 'btn btn-sm ec-btn-accent';
+        alertify.defaults.theme.cancel = 'btn btn-sm ec-btn-outline';
+        alertify.defaults.theme.input = 'form-control ec-input';
+        alertify.defaults.glossary.ok = state.i18n.ok_btn || 'OK';
+        alertify.defaults.glossary.cancel = state.i18n.cancel || 'Cancel';
+    }
+
+    function t(key, fallback = '') {
+        return state.i18n[key] || fallback || key;
+    }
+
+    async function apiFetch(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        if (!headers.has('X-CSRF-Token')) {
+            headers.set('X-CSRF-Token', csrfToken);
+        }
+        if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+            headers.set('Content-Type', 'application/json');
+        }
+
+        const res = await fetch(apiUrl(path), {
+            ...options,
+            headers,
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+            throw new Error(data.error || t('error_generic', 'Request failed'));
+        }
+        return data;
+    }
+
+    // =========================================================================
+    // Layout, Sidebar, Composer Slot & Theme/i18n
+    // =========================================================================
+    function isMobile() {
+        return window.innerWidth < 768;
+    }
+
+    function placeComposerInWelcome() {
+        if (el.welcomeComposerSlot && el.composerShell) {
+            el.welcomeComposerSlot.appendChild(el.composerShell);
+        }
+        el.welcomeStage?.classList.remove('d-none');
+        el.chatStage?.classList.add('d-none');
+    }
+
+    function placeComposerInChat() {
+        if (el.chatComposerSlot && el.composerShell) {
+            el.chatComposerSlot.appendChild(el.composerShell);
+        }
+        el.welcomeStage?.classList.add('d-none');
+        el.chatStage?.classList.remove('d-none');
+    }
+
+    function syncSidebarUI() {
+        const open = Boolean(Number(state.settings.sidebar_open));
+        if (isMobile()) {
+            el.sidebar?.classList.remove('is-collapsed');
+            el.topbarSidebarBtn?.classList.remove('d-md-none');
+            el.topbarSearchBtn?.classList.remove('d-md-none');
+            el.topbarNewChatBtn?.classList.remove('d-md-none');
+        } else {
+            el.sidebar?.classList.remove('is-mobile-open');
+            el.sidebarBackdrop?.classList.add('d-none');
+            el.sidebar?.classList.toggle('is-collapsed', !open);
+            el.topbarSidebarBtn?.classList.toggle('d-md-none', open);
+            el.topbarSearchBtn?.classList.toggle('d-md-none', open);
+            el.topbarNewChatBtn?.classList.toggle('d-md-none', open);
+        }
+    }
+
+    function closeMobileSidebar() {
+        el.sidebar?.classList.remove('is-mobile-open');
+        el.sidebarBackdrop?.classList.add('d-none');
+    }
+
+    async function toggleSidebar() {
+        if (isMobile()) {
+            const willOpen = !el.sidebar?.classList.contains('is-mobile-open');
+            el.sidebar?.classList.toggle('is-mobile-open', willOpen);
+            el.sidebarBackdrop?.classList.toggle('d-none', !willOpen);
+            return;
+        }
+        const nextOpen = Number(state.settings.sidebar_open) ? 0 : 1;
+        state.settings.sidebar_open = nextOpen;
+        syncSidebarUI();
+        try {
+            await apiFetch('/api/settings', {
+                method: 'PUT',
+                body: JSON.stringify({ sidebar_open: nextOpen }),
+            });
+        } catch {
+            // non-fatal
+        }
+    }
+
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme || 'dark');
+    }
+
+    function applyFont(fontName) {
+        const css = state.fonts[fontName] || "'Inter', sans-serif";
+        document.documentElement.style.setProperty('--ec-font-family', css);
+        if (el.fontPreviewText) {
+            el.fontPreviewText.style.fontFamily = css;
+        }
+    }
+
+    function applyLanguage(lang, dir, i18nMap) {
+        state.dir = dir;
+        state.i18n = i18nMap;
+        document.documentElement.setAttribute('lang', lang);
+        document.documentElement.setAttribute('dir', dir);
+
+        const bsLink = document.getElementById('bootstrapCssLink');
+        if (bsLink) {
+            bsLink.href = dir === 'rtl'
+                ? 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css'
+                : 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css';
+        }
+
+        document.querySelectorAll('[data-i18n]').forEach((node) => {
+            const k = node.getAttribute('data-i18n');
+            if (k && i18nMap[k]) {
+                node.textContent = i18nMap[k];
+            }
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+            const k = node.getAttribute('data-i18n-placeholder');
+            if (k && i18nMap[k]) {
+                node.setAttribute('placeholder', i18nMap[k]);
+            }
+        });
+        renderConversationsList();
+        renderModeDropdown();
+        renderModelOptions();
+        if (typeof alertify !== 'undefined') {
+            alertify.defaults.glossary.ok = i18nMap.ok_btn || 'OK';
+            alertify.defaults.glossary.cancel = i18nMap.cancel || 'Cancel';
+        }
+    }
+
+    function applyBranding(branding) {
+        if (!branding) return;
+        state.branding = branding;
+        const name = branding.site_name || 'PHP WebUI';
+        document.title = name;
+        if (el.topbarBrandName) el.topbarBrandName.textContent = name;
+        if (el.topbarBrandLogo) {
+            if (branding.has_logo) {
+                el.topbarBrandLogo.src = `${apiUrl('/api/branding/logo')}${useQueryRoute ? '&' : '?'}v=${Date.now()}`;
+                el.topbarBrandLogo.classList.remove('d-none');
+            } else {
+                el.topbarBrandLogo.classList.add('d-none');
+            }
+        }
+        if (el.faviconLink) {
+            el.faviconLink.href = branding.has_favicon
+                ? `${apiUrl('/api/branding/favicon')}${useQueryRoute ? '&' : '?'}v=${Date.now()}`
+                : '';
+        }
+        if (el.appFooter) {
+            const ft = (branding.footer_text || '').trim();
+            el.appFooter.textContent = ft;
+            el.appFooter.classList.toggle('d-none', ft === '');
+        }
+    }
+
+    // =========================================================================
+    // Provider & Mode Controls
+    // =========================================================================
+    function updateProviderBanner() {
+        const hasProviders = state.providers.length > 0;
+        el.noProviderBanner?.classList.toggle('d-none', hasProviders);
+        updateTopBadge();
+    }
+
+    function updateTopBadge() {
+        if (!el.activeModelBadgeText) return;
+        if (state.selectedProviderId && state.selectedModelName) {
+            const p = state.providers.find((item) => Number(item.id) === Number(state.selectedProviderId));
+            el.activeModelBadgeText.textContent = p ? `${p.name} · ${state.selectedModelName}` : state.selectedModelName;
+            return;
+        }
+        const modeObj = state.modes.find((m) => m.mode_key === state.settings.active_mode);
+        if (modeObj && modeObj.provider_name) {
+            el.activeModelBadgeText.textContent = `${modeObj.label} · ${modeObj.model_name || modeObj.provider_name}`;
+            return;
+        }
+        if (state.providers.length > 0) {
+            const first = state.providers[0];
+            el.activeModelBadgeText.textContent = `${first.name} · ${first.default_model}`;
+            return;
+        }
+        el.activeModelBadgeText.textContent = t('app_name', 'PHP WebUI');
+    }
+
+    function renderModeDropdown() {
+        if (!el.modeOptionsList) return;
+        const activeMode = state.settings.active_mode || 'fast';
+        const modeKeys = ['fast', 'build', 'auto', 'expert', 'heavy'];
+
+        el.modeOptionsList.innerHTML = '';
+        modeKeys.forEach((key) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ec-mode-option';
+            const label = t(`mode_${key}`, key.charAt(0).toUpperCase() + key.slice(1));
+            const labelSpan = document.createElement('span');
+            labelSpan.textContent = label;
+            btn.appendChild(labelSpan);
+
+            if (key === activeMode) {
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-check-lg';
+                btn.appendChild(icon);
+                if (el.activeModeLabel) {
+                    el.activeModeLabel.textContent = label;
+                }
+            }
+
+            btn.addEventListener('click', async () => {
+                state.settings.active_mode = key;
+                renderModeDropdown();
+                updateTopBadge();
+                el.modeMenu?.classList.add('d-none');
+                el.modeTriggerBtn?.setAttribute('aria-expanded', 'false');
+                try {
+                    await apiFetch('/api/settings', {
+                        method: 'PUT',
+                        body: JSON.stringify({ active_mode: key }),
+                    });
+                } catch {
+                    // non-fatal
+                }
+            });
+            el.modeOptionsList.appendChild(btn);
+        });
+    }
+
+    function renderModelOptions() {
+        if (!el.modelSelect) return;
+        el.modelSelect.innerHTML = '';
+
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = t('default_via_mode', 'Auto (from mode)');
+        el.modelSelect.appendChild(autoOpt);
+
+        state.providers.forEach((provider) => {
+            const group = document.createElement('optgroup');
+            group.label = provider.name;
+            (provider.models || []).forEach((m) => {
+                const opt = document.createElement('option');
+                opt.value = `${provider.id}::${m.model_id}`;
+                opt.textContent = m.display_name || m.model_id;
+                if (
+                    Number(state.selectedProviderId) === Number(provider.id) &&
+                    state.selectedModelName === m.model_id
+                ) {
+                    opt.selected = true;
+                }
+                group.appendChild(opt);
+            });
+            el.modelSelect.appendChild(group);
+        });
+    }
+
+    // =========================================================================
+    // Conversations Sidebar
+    // =========================================================================
+    function renderConversationsList() {
+        if (!el.chatList) return;
+        el.chatList.innerHTML = '';
+
+        if (state.conversations.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'px-3 py-2 small text-secondary';
+            empty.textContent = t('no_chats', 'No conversations yet');
+            el.chatList.appendChild(empty);
+        } else {
+            state.conversations.forEach((conv) => {
+                const row = document.createElement('div');
+                row.className = `ec-chat-item${Number(conv.id) === Number(state.activeConversationId) ? ' is-active' : ''}`;
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'ec-chat-item-title';
+                titleSpan.textContent = conv.title || 'New Chat';
+                titleSpan.title = conv.title || '';
+
+                const actions = document.createElement('div');
+                actions.className = 'ec-chat-item-actions';
+
+                const exportBtn = document.createElement('button');
+                exportBtn.type = 'button';
+                exportBtn.className = 'ec-chat-action-btn';
+                exportBtn.title = 'Export Markdown';
+                exportBtn.innerHTML = '<i class="bi bi-download"></i>';
+                exportBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.open(apiUrl(`/api/conversations/${conv.id}/export?format=md`), '_blank', 'noopener');
+                });
+
+                const renameBtn = document.createElement('button');
+                renameBtn.type = 'button';
+                renameBtn.className = 'ec-chat-action-btn';
+                renameBtn.title = t('rename', 'Rename');
+                renameBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+                renameBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    promptRenameConversation(conv);
+                });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'ec-chat-action-btn';
+                delBtn.title = t('delete', 'Delete');
+                delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    confirmDeleteConversation(conv);
+                });
+
+                actions.appendChild(exportBtn);
+                actions.appendChild(renameBtn);
+                actions.appendChild(delBtn);
+                row.appendChild(titleSpan);
+                row.appendChild(actions);
+
+                row.addEventListener('click', () => {
+                    loadConversation(Number(conv.id));
+                    if (isMobile()) closeMobileSidebar();
+                });
+
+                el.chatList.appendChild(row);
+            });
+        }
+
+        const hasMore = state.conversations.length < state.conversationsTotal;
+        el.showMoreWrap?.classList.toggle('d-none', !hasMore);
+    }
+
+    async function refreshConversations(append = false) {
+        const offset = append ? state.conversations.length : 0;
+        const q = encodeURIComponent(state.searchQuery);
+        const data = await apiFetch(`/api/conversations?limit=15&offset=${offset}&q=${q}`);
+        if (append) {
+            state.conversations = state.conversations.concat(data.items || []);
+        } else {
+            state.conversations = data.items || [];
+        }
+        state.conversationsTotal = Number(data.total || 0);
+        renderConversationsList();
+    }
+
+    function promptRenameConversation(conv) {
+        alertify.prompt(
+            t('rename', 'Rename'),
+            '',
+            conv.title || '',
+            async (_, value) => {
+                const trimmed = (value || '').trim();
+                if (!trimmed) return;
+                try {
+                    await apiFetch(`/api/conversations/${conv.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ title: trimmed }),
+                    });
+                    conv.title = trimmed;
+                    renderConversationsList();
+                    alertify.success(t('saved_success', 'Saved'));
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            },
+            () => {}
+        );
+    }
+
+    function confirmDeleteConversation(conv) {
+        alertify.confirm(
+            t('delete', 'Delete'),
+            t('confirm_delete_chat', 'Delete this conversation permanently?'),
+            async () => {
+                try {
+                    await apiFetch(`/api/conversations/${conv.id}`, { method: 'DELETE' });
+                    state.conversations = state.conversations.filter((c) => Number(c.id) !== Number(conv.id));
+                    state.conversationsTotal = Math.max(0, state.conversationsTotal - 1);
+                    if (Number(state.activeConversationId) === Number(conv.id)) {
+                        startNewChat();
+                    } else {
+                        renderConversationsList();
+                    }
+                    alertify.success(t('deleted_success', 'Deleted'));
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            },
+            () => {}
+        );
+    }
+
+    function startNewChat() {
+        if (state.isStreaming && state.abortController) {
+            state.abortController.abort();
+        }
+        state.activeConversationId = null;
+        state.messages = [];
+        state.pendingAttachments = [];
+        renderAttachmentChips();
+        if (el.messagesContainer) {
+            el.messagesContainer.innerHTML = '';
+        }
+        placeComposerInWelcome();
+        renderConversationsList();
+        el.promptInput?.focus();
+    }
+
+    async function loadConversation(id) {
+        try {
+            const data = await apiFetch(`/api/conversations/${id}`);
+            state.activeConversationId = Number(data.conversation.id);
+            state.messages = data.messages || [];
+            if (data.conversation.mode_key) {
+                state.settings.active_mode = data.conversation.mode_key;
+                renderModeDropdown();
+            }
+            if (data.conversation.provider_id && data.conversation.model_name) {
+                state.selectedProviderId = Number(data.conversation.provider_id);
+                state.selectedModelName = data.conversation.model_name;
+            } else {
+                state.selectedProviderId = null;
+                state.selectedModelName = '';
+            }
+            renderModelOptions();
+            updateTopBadge();
+
+            placeComposerInChat();
+            renderMessages();
+            scrollToBottom(true);
+            renderConversationsList();
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
+    // =========================================================================
+    // Messages & Streaming
+    // =========================================================================
+    function renderMessages() {
+        if (!el.messagesContainer) return;
+        el.messagesContainer.innerHTML = '';
+        state.messages.forEach((msg) => {
+            el.messagesContainer.appendChild(buildMessageElement(msg));
+        });
+        R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied'));
+    }
+
+    function buildMessageElement(msg) {
+        const wrapper = document.createElement('div');
+        wrapper.className = `ec-msg ${msg.role === 'user' ? 'ec-msg-user' : 'ec-msg-assistant'}`;
+        wrapper.dataset.messageId = String(msg.id || '');
+
+        if (msg.role === 'user') {
+            if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
+                const attWrap = document.createElement('div');
+                attWrap.className = 'ec-msg-attachments';
+                msg.attachments.forEach((att) => {
+                    const a = document.createElement('a');
+                    a.className = 'ec-msg-att-badge';
+                    const fileUrl = apiUrl(`/api/uploads/${att.id}`);
+                    a.href = fileUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    if (String(att.mime_type || '').startsWith('image/')) {
+                        a.innerHTML = `<img src="${fileUrl}" alt="${R.escapeHtml(att.original_name)}" class="ec-msg-att-thumb"> <span>${R.escapeHtml(att.original_name)}</span>`;
+                    } else {
+                        a.innerHTML = `<i class="bi bi-paperclip"></i> <span>${R.escapeHtml(att.original_name)}</span>`;
+                    }
+                    attWrap.appendChild(a);
+                });
+                wrapper.appendChild(attWrap);
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = 'ec-msg-user-bubble';
+            bubble.textContent = msg.content || '';
+            wrapper.appendChild(bubble);
+
+            const actions = document.createElement('div');
+            actions.className = 'ec-msg-actions';
+
+            const copyBtn = createActionBtn('bi-clipboard', t('copy', 'Copy'), () => copyText(msg.content || '', copyBtn));
+            const editBtn = createActionBtn('bi-pencil', t('edit', 'Edit'), () => beginInlineEdit(wrapper, msg));
+            const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
+            actions.append(copyBtn, editBtn, delBtn);
+            wrapper.appendChild(actions);
+        } else {
+            const body = document.createElement('div');
+            body.className = 'ec-msg-assistant-body';
+            if (msg.isStreaming && !msg.content) {
+                body.innerHTML = `<div class="ec-typing-dots" aria-label="${R.escapeHtml(t('thinking', 'Thinking...'))}"><span></span><span></span><span></span></div>`;
+            } else if (msg.rendered_html) {
+                body.innerHTML = msg.rendered_html;
+            } else {
+                body.innerHTML = R.renderStreaming(msg.content || '');
+            }
+            wrapper.appendChild(body);
+
+            if (!msg.isStreaming) {
+                const actions = document.createElement('div');
+                actions.className = 'ec-msg-actions';
+
+                const copyBtn = createActionBtn('bi-clipboard', t('copy', 'Copy'), () => copyText(msg.content || '', copyBtn));
+                const regenBtn = createActionBtn('bi-arrow-clockwise', t('regenerate', 'Regenerate'), () => regenerateLatest());
+                const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
+                actions.append(copyBtn, regenBtn, delBtn);
+
+                if (msg.model_name || (state.branding?.show_token_counter && Number(msg.tokens_used || 0) > 0)) {
+                    const meta = document.createElement('span');
+                    meta.className = 'ec-msg-model-meta';
+                    const tok = Number(msg.tokens_used || 0);
+                    const durMs = Number(msg.duration_ms || 0);
+                    const tps = Number(msg.tokens_per_sec || (tok > 0 && durMs > 0 ? (tok / (durMs / 1000)).toFixed(1) : 0));
+                    const parts = [];
+                    if (msg.model_name) parts.push(msg.model_name);
+                    if (state.branding?.show_token_counter && tok > 0) {
+                        if (tps > 0) parts.push(`${tps} ${t('tokens_per_sec', 'tok/s')}`);
+                        parts.push(`${tok} ${t('tokens_label', 'tokens')}`);
+                    }
+                    meta.textContent = parts.join(' · ');
+                    actions.appendChild(meta);
+                }
+                wrapper.appendChild(actions);
+            }
+        }
+
+        return wrapper;
+    }
+
+    function createActionBtn(iconClass, label, onClick) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ec-msg-action-btn';
+        btn.title = label;
+        btn.innerHTML = `<i class="bi ${iconClass}"></i> <span>${R.escapeHtml(label)}</span>`;
+        btn.addEventListener('click', onClick);
+        return btn;
+    }
+
+    async function copyText(text, btn) {
+        try {
+            await navigator.clipboard.writeText(text);
+            const span = btn?.querySelector('span');
+            if (span) {
+                const orig = span.textContent;
+                span.textContent = t('copied', 'Copied');
+                setTimeout(() => { span.textContent = orig; }, 1400);
+            }
+        } catch {
+            // ignore
+        }
+    }
+
+    function beginInlineEdit(wrapper, msg) {
+        if (state.isStreaming) return;
+        const bubble = wrapper.querySelector('.ec-msg-user-bubble');
+        const actions = wrapper.querySelector('.ec-msg-actions');
+        if (!bubble) return;
+
+        bubble.classList.add('d-none');
+        actions?.classList.add('d-none');
+
+        const editBox = document.createElement('div');
+        editBox.className = 'ec-msg-edit-box';
+
+        const ta = document.createElement('textarea');
+        ta.className = 'form-control ec-input';
+        ta.rows = 3;
+        ta.value = msg.content || '';
+
+        const btnRow = document.createElement('div');
+        btnRow.className = 'd-flex gap-2 justify-content-end';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-sm ec-btn-outline';
+        cancelBtn.textContent = t('cancel', 'Cancel');
+        cancelBtn.addEventListener('click', () => {
+            editBox.remove();
+            bubble.classList.remove('d-none');
+            actions?.classList.remove('d-none');
+        });
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn btn-sm ec-btn-accent';
+        saveBtn.textContent = t('send', 'Send');
+        saveBtn.addEventListener('click', async () => {
+            const newContent = ta.value.trim();
+            if (!newContent) return;
+            const idx = state.messages.findIndex((m) => Number(m.id) === Number(msg.id));
+            if (idx >= 0) {
+                state.messages[idx].content = newContent;
+                state.messages = state.messages.slice(0, idx + 1);
+            }
+            await runSseStream(`/api/messages/${msg.id}/edit`, {
+                content: newContent,
+                mode_key: state.settings.active_mode,
+                provider_id: state.selectedProviderId,
+                model_name: state.selectedModelName,
+            });
+        });
+
+        btnRow.append(cancelBtn, saveBtn);
+        editBox.append(ta, btnRow);
+        wrapper.appendChild(editBox);
+        ta.focus();
+    }
+
+    async function deleteMessage(msg) {
+        if (!msg.id || state.isStreaming) return;
+        alertify.confirm(
+            t('delete', 'Delete'),
+            t('confirm_delete_msg', 'Delete this message?'),
+            async () => {
+                try {
+                    await apiFetch(`/api/messages/${msg.id}`, { method: 'DELETE' });
+                    state.messages = state.messages.filter((m) => Number(m.id) !== Number(msg.id));
+                    renderMessages();
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            },
+            () => {}
+        );
+    }
+
+    async function regenerateLatest() {
+        if (!state.activeConversationId || state.isStreaming) return;
+        if (state.messages.length > 0 && state.messages[state.messages.length - 1].role === 'assistant') {
+            state.messages.pop();
+        }
+        await runSseStream(`/api/conversations/${state.activeConversationId}/regenerate`, {
+            mode_key: state.settings.active_mode,
+            provider_id: state.selectedProviderId,
+            model_name: state.selectedModelName,
+        });
+    }
+
+    async function sendPrompt() {
+        if (state.isStreaming) {
+            state.abortController?.abort();
+            return;
+        }
+        const content = (el.promptInput?.value || '').trim();
+        if (!content) return;
+
+        const attachmentsSnapshot = [...state.pendingAttachments];
+        const attachmentIds = attachmentsSnapshot.map((a) => a.id);
+
+        if (el.promptInput) {
+            el.promptInput.value = '';
+            autoResizeTextarea();
+        }
+        state.pendingAttachments = [];
+        renderAttachmentChips();
+
+        placeComposerInChat();
+
+        const tempUserMsg = {
+            id: 0,
+            role: 'user',
+            content,
+            attachments: attachmentsSnapshot,
+        };
+        state.messages.push(tempUserMsg);
+
+        const payload = {
+            conversation_id: state.isPrivate ? null : state.activeConversationId,
+            content,
+            mode_key: state.settings.active_mode,
+            provider_id: state.selectedProviderId,
+            model_name: state.selectedModelName,
+            is_private: state.isPrivate ? 1 : 0,
+            attachment_ids: attachmentIds,
+        };
+        if (state.isPrivate) {
+            payload.history = state.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+        }
+
+        await runSseStream('/api/chat/stream', payload, tempUserMsg);
+    }
+
+    async function runSseStream(path, payload, tempUserMsgRef = null) {
+        state.isStreaming = true;
+        state.userScrolledUp = false;
+        updateSendButtonState();
+
+        const streamingMsg = {
+            id: 0,
+            role: 'assistant',
+            content: '',
+            isStreaming: true,
+        };
+        state.messages.push(streamingMsg);
+        renderMessages();
+        scrollToBottom(true);
+
+        const controller = new AbortController();
+        state.abortController = controller;
+
+        try {
+            const res = await fetch(apiUrl(path), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+            });
+
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => ({}));
+                throw new Error(errJson.error || t('error_generic', 'Stream failed'));
+            }
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+            let renderScheduled = false;
+
+            const scheduleStreamRender = () => {
+                if (renderScheduled) return;
+                renderScheduled = true;
+                requestAnimationFrame(() => {
+                    renderScheduled = false;
+                    const lastWrapper = el.messagesContainer?.lastElementChild;
+                    const body = lastWrapper?.querySelector('.ec-msg-assistant-body');
+                    if (body) {
+                        body.innerHTML = R.renderStreaming(streamingMsg.content);
+                        R.enhanceCodeBlocks(body, t('copy', 'Copy'), t('copied', 'Copied'));
+                        scrollToBottom(false);
+                    }
+                });
+            };
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+
+                let idx;
+                while ((idx = buffer.indexOf('\n\n')) !== -1) {
+                    const block = buffer.slice(0, idx);
+                    buffer = buffer.slice(idx + 2);
+                    let eventName = 'message';
+                    const dataParts = [];
+                    for (const line of block.split('\n')) {
+                        if (line.startsWith('event:')) {
+                            eventName = line.slice(6).trim();
+                        } else if (line.startsWith('data:')) {
+                            dataParts.push(line.slice(5).trim());
+                        }
+                    }
+                    if (dataParts.length === 0) continue;
+                    const parsed = JSON.parse(dataParts.join('\n'));
+
+                    if (eventName === 'meta') {
+                        if (parsed.conversation && parsed.conversation.id) {
+                            state.activeConversationId = Number(parsed.conversation.id);
+                        }
+                        if (tempUserMsgRef && parsed.user_message_id) {
+                            tempUserMsgRef.id = Number(parsed.user_message_id);
+                        }
+                    } else if (eventName === 'chunk') {
+                        streamingMsg.content += String(parsed.text || '');
+                        scheduleStreamRender();
+                    } else if (eventName === 'done') {
+                        const finalMsg = parsed.message || {};
+                        streamingMsg.id = Number(finalMsg.id || 0);
+                        streamingMsg.content = finalMsg.content || streamingMsg.content;
+                        streamingMsg.rendered_html = finalMsg.rendered_html || '';
+                        streamingMsg.model_name = finalMsg.model_name || '';
+                        streamingMsg.tokens_used = Number(finalMsg.tokens_used || 0);
+                        streamingMsg.duration_ms = Number(finalMsg.duration_ms || 0);
+                        streamingMsg.tokens_per_sec = Number(finalMsg.tokens_per_sec || 0);
+                        streamingMsg.isStreaming = false;
+                    } else if (eventName === 'error') {
+                        throw new Error(parsed.message || t('error_generic', 'Provider error'));
+                    }
+                }
+            }
+        } catch (err) {
+            if (err.name === 'AbortError') {
+                streamingMsg.isStreaming = false;
+            } else {
+                state.messages = state.messages.filter((m) => m !== streamingMsg);
+                alertify.error(err.message || t('error_generic', 'Error'));
+            }
+        } finally {
+            state.isStreaming = false;
+            state.abortController = null;
+            streamingMsg.isStreaming = false;
+            updateSendButtonState();
+            renderMessages();
+            requestAnimationFrame(() => R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied')));
+            scrollToBottom(false);
+            if (!state.isPrivate) {
+                refreshConversations(false).catch(() => {});
+            }
+        }
+    }
+
+    function scrollToBottom(force) {
+        if (!el.messagesScroll) return;
+        if (force || !state.userScrolledUp) {
+            el.messagesScroll.scrollTop = el.messagesScroll.scrollHeight;
+        }
+    }
+
+    function autoResizeTextarea() {
+        if (!el.promptInput) return;
+        el.promptInput.style.height = 'auto';
+        el.promptInput.style.height = `${Math.min(el.promptInput.scrollHeight, 200)}px`;
+        updateSendButtonState();
+    }
+
+    function updateSendButtonState() {
+        if (!el.sendBtn || !el.sendBtnIcon) return;
+        const hasText = Boolean((el.promptInput?.value || '').trim());
+        el.sendBtn.classList.toggle('is-streaming', state.isStreaming);
+        el.sendBtn.classList.toggle('is-ready', !state.isStreaming && hasText);
+
+        if (state.isStreaming) {
+            el.sendBtnIcon.className = 'bi bi-stop-fill';
+            el.sendBtn.title = t('stop', 'Stop');
+        } else if (hasText) {
+            el.sendBtnIcon.className = 'bi bi-arrow-up';
+            el.sendBtn.title = t('send', 'Send');
+        } else {
+            el.sendBtnIcon.className = 'bi bi-soundwave';
+            el.sendBtn.title = t('send', 'Send');
+        }
+    }
+
+    // =========================================================================
+    // Attachments & Library
+    // =========================================================================
+    function renderAttachmentChips() {
+        if (!el.attachmentChips) return;
+        el.attachmentChips.innerHTML = '';
+        el.attachmentChips.classList.toggle('d-none', state.pendingAttachments.length === 0);
+
+        state.pendingAttachments.forEach((att) => {
+            const chip = document.createElement('span');
+            chip.className = 'ec-chip';
+            const label = document.createElement('span');
+            label.textContent = att.original_name;
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.innerHTML = '<i class="bi bi-x"></i>';
+            rm.addEventListener('click', () => {
+                state.pendingAttachments = state.pendingAttachments.filter((a) => a.id !== att.id);
+                renderAttachmentChips();
+            });
+            chip.append(label, rm);
+            el.attachmentChips.appendChild(chip);
+        });
+    }
+
+    async function handleFileUpload(file) {
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('file', file);
+        if (state.activeConversationId) {
+            fd.append('conversation_id', String(state.activeConversationId));
+        }
+        try {
+            const data = await apiFetch('/api/uploads', {
+                method: 'POST',
+                body: fd,
+            });
+            state.pendingAttachments.push(data.attachment);
+            renderAttachmentChips();
+            alertify.success(t('upload_success', 'File attached'));
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
+    async function openLibrary() {
+        if (!libraryModal || !el.libraryListBody) return;
+        el.libraryListBody.innerHTML = '<div class="text-secondary small">...</div>';
+        libraryModal.show();
+        try {
+            const data = await apiFetch('/api/library');
+            const items = data.items || [];
+            if (items.length === 0) {
+                el.libraryListBody.innerHTML = `<div class="text-secondary small py-3">${R.escapeHtml(t('library_empty', 'No uploaded files yet.'))}</div>`;
+                return;
+            }
+            const list = document.createElement('div');
+            list.className = 'ec-setting-group';
+            items.forEach((item) => {
+                const row = document.createElement('div');
+                row.className = 'ec-setting-row';
+                const kb = Math.max(1, Math.round(Number(item.size_bytes || 0) / 1024));
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="ec-setting-name text-truncate">${R.escapeHtml(item.original_name)}</div>
+                        <div class="ec-setting-desc">${R.escapeHtml(item.mime_type)} · ${kb} KB</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-sm ec-btn-outline" href="${apiUrl(`/api/uploads/${item.id}`)}" target="_blank" rel="noopener noreferrer">
+                            <i class="bi bi-download"></i>
+                        </a>
+                        <button type="button" class="btn btn-sm ec-btn-outline" data-del-att="${item.id}">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </div>
+                `;
+                row.querySelector('[data-del-att]')?.addEventListener('click', () => {
+                    alertify.confirm(
+                        t('delete', 'Delete'),
+                        t('confirm_delete_file', 'Delete this file?'),
+                        async () => {
+                            try {
+                                await apiFetch(`/api/uploads/${item.id}`, { method: 'DELETE' });
+                                row.remove();
+                                alertify.success(t('deleted_success', 'Deleted'));
+                            } catch (err) {
+                                alertify.error(err.message);
+                            }
+                        },
+                        () => {}
+                    );
+                });
+                list.appendChild(row);
+            });
+            el.libraryListBody.innerHTML = '';
+            el.libraryListBody.appendChild(list);
+        } catch (err) {
+            el.libraryListBody.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    // =========================================================================
+    // Settings Modal & Admin Providers/Modes
+    // =========================================================================
+    function switchSettingsTab(tabKey) {
+        el.settingsTabs?.querySelectorAll('.ec-settings-tab').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.settingsTab === tabKey);
+        });
+        document.querySelectorAll('.ec-settings-pane').forEach((pane) => {
+            pane.classList.toggle('d-none', pane.dataset.settingsPane !== tabKey);
+        });
+        if (el.settingsPaneTitle) {
+            el.settingsPaneTitle.textContent = t(tabKey, tabKey);
+        }
+        if (tabKey === 'statistics') {
+            loadStats();
+        }
+        if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
+            loadAdminConfig();
+        }
+    }
+
+    async function loadStats() {
+        if (!el.statsContainer) return;
+        el.statsContainer.innerHTML = '<div class="text-secondary small">...</div>';
+        try {
+            const data = await apiFetch('/api/stats');
+            const u = data.user_stats || {};
+            const p = data.platform_stats || null;
+
+            const statCard = (label, val) => `
+                <div class="col-6 col-md-4">
+                    <div class="ec-provider-card h-100">
+                        <div class="ec-setting-desc">${R.escapeHtml(label)}</div>
+                        <div class="fs-5 fw-semibold mt-1">${R.escapeHtml(String(val))}</div>
+                    </div>
+                </div>
+            `;
+
+            const kb = Math.round(Number(u.files_bytes || 0) / 1024);
+            let html = `
+                <div class="fw-semibold small mb-1">${R.escapeHtml(t('your_activity', 'Your Activity'))}</div>
+                <div class="row g-2 mb-3">
+                    ${statCard(t('stat_conversations', 'Conversations'), u.conversations || 0)}
+                    ${statCard(t('stat_messages', 'Messages'), u.messages || 0)}
+                    ${statCard(t('stat_tokens', 'Total Tokens'), u.total_tokens || 0)}
+                    ${statCard(t('stat_avg_speed', 'Avg Speed'), `${u.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
+                    ${statCard(t('stat_files', 'Uploaded Files'), `${u.files_count || 0} (${kb} KB)`)}
+                </div>
+            `;
+
+            if (Array.isArray(u.models) && u.models.length > 0) {
+                html += `<div class="ec-provider-card mb-3"><div class="fw-semibold small mb-2">${R.escapeHtml(t('stat_models_usage', 'Top Models'))}</div>`;
+                u.models.forEach((m) => {
+                    html += `<div class="d-flex justify-content-between small py-1 border-bottom border-secondary-subtle">
+                        <span>${R.escapeHtml(m.model_name)}</span>
+                        <span class="text-secondary">${Number(m.cnt)} · ${Number(m.tokens)} ${R.escapeHtml(t('tokens_label', 'tokens'))}</span>
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+
+            if (p) {
+                html += `
+                    <div class="fw-semibold small mb-1">${R.escapeHtml(t('platform_stats', 'Platform Overview'))}</div>
+                    <div class="row g-2">
+                        ${statCard(t('stat_users', 'Users'), p.users || 0)}
+                        ${statCard(t('stat_conversations', 'Conversations'), p.conversations || 0)}
+                        ${statCard(t('stat_messages', 'Messages'), p.messages || 0)}
+                        ${statCard(t('stat_tokens', 'Total Tokens'), p.total_tokens || 0)}
+                        ${statCard(t('stat_avg_speed', 'Avg Speed'), `${p.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
+                    </div>
+                `;
+            }
+
+            el.statsContainer.innerHTML = html;
+        } catch (err) {
+            el.statsContainer.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    async function loadAdminConfig() {
+        try {
+            const data = await apiFetch('/api/admin/config');
+            state.adminProviders = data.providers || [];
+            state.adminModes = data.modes || [];
+            state.adminDrivers = data.drivers || {};
+            state.adminPlatform = data.platform || {};
+            state.adminConfigLoaded = true;
+            renderAdminProviders();
+            renderAdminModes();
+            renderAdminPlatform();
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
+    function renderAdminPlatform() {
+        const p = state.adminPlatform || {};
+        if (el.adminSiteName) el.adminSiteName.value = p.site_name || 'PHP WebUI';
+        if (el.adminGlobalSystemPrompt) el.adminGlobalSystemPrompt.value = p.global_system_prompt || '';
+        if (el.adminFooterText) el.adminFooterText.value = p.footer_text || '';
+        if (el.adminMaintenanceMode) el.adminMaintenanceMode.checked = Boolean(p.maintenance_mode);
+        if (el.adminMaintenanceMessage) el.adminMaintenanceMessage.value = p.maintenance_message || '';
+        if (el.adminShowTokenCounter) el.adminShowTokenCounter.checked = Boolean(p.show_token_counter);
+        const regEl = document.getElementById('adminAllowRegistration');
+        if (regEl) regEl.checked = Boolean(p.allow_registration);
+        const limEl = document.getElementById('adminDailyTokenLimit');
+        if (limEl) limEl.value = String(p.daily_token_limit || 0);
+        loadAdminUsers();
+        if (el.adminExternalApiEnabled) el.adminExternalApiEnabled.checked = Boolean(p.external_api_enabled);
+        if (el.adminApiKeyPrefix) el.adminApiKeyPrefix.textContent = p.external_api_key_prefix || '—';
+        if (el.adminExternalApiEndpoint) {
+            el.adminExternalApiEndpoint.value = `${window.location.origin}${apiUrl('/api/v1/chat/completions')}`;
+        }
+        if (el.adminLogoPreview && el.adminRemoveLogoBtn) {
+            if (p.has_logo) {
+                el.adminLogoPreview.src = `${apiUrl('/api/branding/logo')}${useQueryRoute ? '&' : '?'}v=${Date.now()}`;
+                el.adminLogoPreview.classList.remove('d-none');
+                el.adminRemoveLogoBtn.classList.remove('d-none');
+            } else {
+                el.adminLogoPreview.classList.add('d-none');
+                el.adminRemoveLogoBtn.classList.add('d-none');
+            }
+        }
+        if (el.adminFaviconPreview && el.adminRemoveFaviconBtn) {
+            if (p.has_favicon) {
+                el.adminFaviconPreview.src = `${apiUrl('/api/branding/favicon')}${useQueryRoute ? '&' : '?'}v=${Date.now()}`;
+                el.adminFaviconPreview.classList.remove('d-none');
+                el.adminRemoveFaviconBtn.classList.remove('d-none');
+            } else {
+                el.adminFaviconPreview.classList.add('d-none');
+                el.adminRemoveFaviconBtn.classList.add('d-none');
+            }
+        }
+    }
+
+    function renderAdminProviders() {
+        if (!el.adminProvidersList) return;
+        el.adminProvidersList.innerHTML = '';
+
+        state.adminProviders.forEach((p) => {
+            const card = createProviderEditorCard(p);
+            el.adminProvidersList.appendChild(card);
+        });
+    }
+
+    function createProviderEditorCard(p) {
+        const card = document.createElement('div');
+        card.className = 'ec-provider-card';
+        const isNew = !p.id;
+        const driverOptions = Object.entries(state.adminDrivers)
+            .map(([k, lbl]) => `<option value="${R.escapeHtml(k)}" ${p.driver === k ? 'selected' : ''}>${R.escapeHtml(lbl)}</option>`)
+            .join('');
+
+        card.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <strong class="small">${R.escapeHtml(p.name || t('add_provider', 'Custom Provider'))}</strong>
+                    ${p.has_key ? `<span class="ec-role-pill">${R.escapeHtml(p.masked_key)}</span>` : ''}
+                </div>
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" data-field="is_active" ${Number(p.is_active) ? 'checked' : ''}>
+                </div>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <label class="ec-label">${R.escapeHtml(t('provider_name', 'Name'))}</label>
+                    <input type="text" class="form-control form-control-sm ec-input" data-field="name" value="${R.escapeHtml(p.name || '')}">
+                </div>
+                <div class="col-md-6">
+                    <label class="ec-label">${R.escapeHtml(t('provider_driver', 'Driver'))}</label>
+                    <select class="form-select form-select-sm ec-input" data-field="driver">${driverOptions}</select>
+                </div>
+                <div class="col-12">
+                    <label class="ec-label">${R.escapeHtml(t('api_endpoint', 'API Endpoint'))}</label>
+                    <input type="url" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_endpoint" value="${R.escapeHtml(p.api_endpoint || '')}" placeholder="https://api.example.com/v1/chat/completions">
+                </div>
+                <div class="col-md-6">
+                    <label class="ec-label">${R.escapeHtml(t('api_key', 'API Key'))}</label>
+                    <input type="password" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_key" value="" placeholder="${R.escapeHtml(t('api_key_placeholder', 'Enter API key'))}" autocomplete="off">
+                </div>
+                <div class="col-md-4">
+                    <label class="ec-label">${R.escapeHtml(t('default_model', 'Default Model'))}</label>
+                    <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="default_model" value="${R.escapeHtml(p.default_model || '')}">
+                </div>
+                <div class="col-md-2">
+                    <label class="ec-label">${R.escapeHtml(t('timeout_seconds', 'Timeout'))}</label>
+                    <input type="number" class="form-control form-control-sm ec-input" min="10" max="300" data-field="timeout_seconds" value="${Number(p.timeout_seconds || 60)}">
+                </div>
+                <div class="col-12">
+                    <label class="ec-label">${R.escapeHtml(t('models_list', 'Models'))}</label>
+                    <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="models" value="${R.escapeHtml((p.models || []).join(', '))}">
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                ${!isNew ? `<button type="button" class="btn btn-sm ec-btn-outline" data-action="test">${R.escapeHtml(t('test_connection', 'Test'))}</button>` : ''}
+                ${!isNew ? `<button type="button" class="btn btn-sm ec-btn-outline" data-action="delete">${R.escapeHtml(t('delete', 'Delete'))}</button>` : ''}
+                <button type="button" class="btn btn-sm ec-btn-accent" data-action="save">${R.escapeHtml(t('save', 'Save'))}</button>
+            </div>
+        `;
+
+        const getVal = (field) => card.querySelector(`[data-field="${field}"]`);
+
+        card.querySelector('[data-action="save"]')?.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    id: p.id || null,
+                    name: getVal('name').value.trim(),
+                    driver: getVal('driver').value,
+                    api_endpoint: getVal('api_endpoint').value.trim(),
+                    api_key: getVal('api_key').value.trim(),
+                    default_model: getVal('default_model').value.trim(),
+                    timeout_seconds: Number(getVal('timeout_seconds').value || 60),
+                    models: getVal('models').value,
+                    is_active: getVal('is_active').checked,
+                };
+                const data = await apiFetch('/api/admin/providers', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                });
+                state.adminProviders = data.providers || [];
+                state.providers = data.active_providers || [];
+                renderAdminProviders();
+                renderAdminModes();
+                renderModelOptions();
+                updateProviderBanner();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        card.querySelector('[data-action="test"]')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            try {
+                const res = await apiFetch(`/api/admin/providers/${p.id}/test`, { method: 'POST' });
+                alertify.success(res.message || 'OK');
+            } catch (err) {
+                alertify.error(err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        card.querySelector('[data-action="delete"]')?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch(`/api/admin/providers/${p.id}`, { method: 'DELETE' });
+                state.adminProviders = data.providers || [];
+                state.providers = data.active_providers || [];
+                renderAdminProviders();
+                renderAdminModes();
+                renderModelOptions();
+                updateProviderBanner();
+                alertify.success(t('deleted_success', 'Deleted'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        return card;
+    }
+
+    function renderAdminModes() {
+        if (!el.adminModesList) return;
+        el.adminModesList.innerHTML = '';
+
+        state.adminModes.forEach((m) => {
+            const card = document.createElement('div');
+            card.className = 'ec-provider-card';
+            card.dataset.modeKey = m.mode_key;
+
+            const providerOpts = [`<option value="">—</option>`]
+                .concat(state.adminProviders.map((p) => `<option value="${p.id}" ${Number(m.provider_id) === Number(p.id) ? 'selected' : ''}>${R.escapeHtml(p.name)}</option>`))
+                .join('');
+
+            card.innerHTML = `
+                <div class="fw-semibold small mb-2">${R.escapeHtml(m.label)} (${R.escapeHtml(m.mode_key)})</div>
+                <div class="row g-2">
+                    <div class="col-md-5">
+                        <label class="ec-label">${R.escapeHtml(t('providers', 'Provider'))}</label>
+                        <select class="form-select form-select-sm ec-input" data-mode-field="provider_id">${providerOpts}</select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="ec-label">${R.escapeHtml(t('default_model', 'Model'))}</label>
+                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-mode-field="model_name" value="${R.escapeHtml(m.model_name || '')}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="ec-label">${R.escapeHtml(t('temperature', 'Temp'))}</label>
+                        <input type="number" step="0.1" min="0" max="2" class="form-control form-control-sm ec-input" data-mode-field="temperature" value="${Number(m.temperature ?? 0.7)}">
+                    </div>
+                    <div class="col-12">
+                        <label class="ec-label">${R.escapeHtml(t('system_prompt', 'System Prompt'))}</label>
+                        <textarea rows="2" class="form-control form-control-sm ec-input" data-mode-field="system_prompt">${R.escapeHtml(m.system_prompt || '')}</textarea>
+                    </div>
+                </div>
+            `;
+            el.adminModesList.appendChild(card);
+        });
+    }
+
+    // =========================================================================
+    // Voice Input (Web Speech API)
+    // =========================================================================
+    function bindVoiceInput() {
+        if (!el.micBtn) return;
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let listening = false;
+
+        el.micBtn.addEventListener('click', () => {
+            if (!SpeechRec) {
+                alertify.message(t('voice_unsupported', 'Voice input is not supported in this browser.'));
+                return;
+            }
+            if (listening && recognition) {
+                recognition.stop();
+                return;
+            }
+            recognition = new SpeechRec();
+            recognition.lang = state.settings.language === 'ar' ? 'ar-SA' : (state.settings.language === 'fr' ? 'fr-FR' : 'en-US');
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                listening = true;
+                el.micBtn.classList.add('is-listening');
+            };
+            recognition.onresult = (event) => {
+                const transcript = event.results?.[0]?.[0]?.transcript || '';
+                if (transcript && el.promptInput) {
+                    el.promptInput.value = (el.promptInput.value ? `${el.promptInput.value} ` : '') + transcript;
+                    autoResizeTextarea();
+                    el.promptInput.focus();
+                }
+            };
+            recognition.onend = () => {
+                listening = false;
+                el.micBtn.classList.remove('is-listening');
+            };
+            recognition.onerror = () => {
+                listening = false;
+                el.micBtn.classList.remove('is-listening');
+            };
+            recognition.start();
+        });
+    }
+
+    // =========================================================================
+    // Event Bindings & Init
+    // =========================================================================
+    function bindEvents() {
+        el.sidebarCollapseBtn?.addEventListener('click', toggleSidebar);
+        el.topbarSidebarBtn?.addEventListener('click', toggleSidebar);
+        el.sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+        const openSearch = () => {
+            if (isMobile() && !el.sidebar?.classList.contains('is-mobile-open')) {
+                toggleSidebar();
+            } else if (!isMobile() && !Number(state.settings.sidebar_open)) {
+                toggleSidebar();
+            }
+            el.sidebarSearchBox?.classList.toggle('d-none');
+            if (!el.sidebarSearchBox?.classList.contains('d-none')) {
+                el.chatSearchInput?.focus();
+            }
+        };
+        el.sidebarSearchToggle?.addEventListener('click', openSearch);
+        el.topbarSearchBtn?.addEventListener('click', openSearch);
+
+        let searchTimer = null;
+        el.chatSearchInput?.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                state.searchQuery = el.chatSearchInput.value.trim();
+                refreshConversations(false).catch(() => {});
+            }, 250);
+        });
+
+        el.showMoreBtn?.addEventListener('click', () => refreshConversations(true).catch(() => {}));
+        el.newChatBtn?.addEventListener('click', () => {
+            startNewChat();
+            if (isMobile()) closeMobileSidebar();
+        });
+        el.topbarNewChatBtn?.addEventListener('click', () => startNewChat());
+        el.libraryBtn?.addEventListener('click', () => {
+            openLibrary();
+            if (isMobile()) closeMobileSidebar();
+        });
+
+        el.privateToggleBtn?.addEventListener('click', () => {
+            state.isPrivate = !state.isPrivate;
+            el.privateToggleBtn.classList.toggle('is-active', state.isPrivate);
+            el.privateToggleBtn.setAttribute('aria-pressed', String(state.isPrivate));
+        });
+
+        el.attachBtn?.addEventListener('click', () => el.fileAttachInput?.click());
+        el.fileAttachInput?.addEventListener('change', () => {
+            const file = el.fileAttachInput.files?.[0];
+            if (file) {
+                handleFileUpload(file);
+                el.fileAttachInput.value = '';
+            }
+        });
+
+        el.promptInput?.addEventListener('input', autoResizeTextarea);
+        el.promptInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendPrompt();
+            }
+        });
+        el.sendBtn?.addEventListener('click', sendPrompt);
+
+        document.querySelectorAll('[data-suggest]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = btn.getAttribute('data-suggest');
+                const promptText = t(`suggest_${idx}_prompt`, '');
+                if (promptText && el.promptInput) {
+                    el.promptInput.value = promptText;
+                    autoResizeTextarea();
+                    el.promptInput.focus();
+                }
+            });
+        });
+
+        // Mode dropdown toggle & outside click close
+        el.modeTriggerBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = el.modeMenu?.classList.contains('d-none');
+            el.modeMenu?.classList.toggle('d-none', !isHidden);
+            el.modeTriggerBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+        document.addEventListener('click', (e) => {
+            if (el.modeMenu && !el.modeMenu.contains(e.target) && !el.modeTriggerBtn?.contains(e.target)) {
+                el.modeMenu.classList.add('d-none');
+                el.modeTriggerBtn?.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        el.modelSelect?.addEventListener('change', () => {
+            const val = el.modelSelect.value;
+            if (!val) {
+                state.selectedProviderId = null;
+                state.selectedModelName = '';
+            } else {
+                const sep = val.indexOf('::');
+                state.selectedProviderId = Number(val.slice(0, sep));
+                state.selectedModelName = val.slice(sep + 2);
+            }
+            updateTopBadge();
+        });
+
+        // Preserve scroll position when user reads older messages
+        el.messagesScroll?.addEventListener('scroll', () => {
+            const s = el.messagesScroll;
+            const distanceFromBottom = s.scrollHeight - s.scrollTop - s.clientHeight;
+            state.userScrolledUp = distanceFromBottom > 120;
+        });
+
+        // Settings Modal
+        const openSettings = (tab = 'appearance') => {
+            switchSettingsTab(tab);
+            settingsModal?.show();
+        };
+        el.openSettingsBtn?.addEventListener('click', () => openSettings('appearance'));
+        el.openSettingsAccountBtn?.addEventListener('click', () => openSettings('account'));
+        el.bannerOpenProvidersBtn?.addEventListener('click', () => openSettings('providers'));
+
+        el.settingsTabs?.querySelectorAll('.ec-settings-tab').forEach((btn) => {
+            btn.addEventListener('click', () => switchSettingsTab(btn.dataset.settingsTab));
+        });
+
+        el.settingThemeSelect?.addEventListener('change', async () => {
+            const theme = el.settingThemeSelect.value;
+            state.settings.theme = theme;
+            applyTheme(theme);
+            try {
+                await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ theme }) });
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.settingLangSelect?.addEventListener('change', async () => {
+            const language = el.settingLangSelect.value;
+            state.settings.language = language;
+            try {
+                const data = await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ language }) });
+                applyLanguage(language, data.dir, data.i18n);
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.settingFontSelect?.addEventListener('change', async () => {
+            const font = el.settingFontSelect.value;
+            state.settings.font = font;
+            applyFont(font);
+            try {
+                await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ font }) });
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.signOutBtn?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch('/api/auth/logout', { method: 'POST' });
+                window.location.assign(`${basePath}${data.redirect || '/'}`);
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.addCustomProviderBtn?.addEventListener('click', () => {
+            if (!el.adminProvidersList) return;
+            const card = createProviderEditorCard({
+                id: null,
+                name: '',
+                driver: 'openai_compatible',
+                api_endpoint: '',
+                default_model: '',
+                models: [],
+                timeout_seconds: 60,
+                is_active: 1,
+                has_key: false,
+            });
+            el.adminProvidersList.prepend(card);
+        });
+
+        el.saveModesBtn?.addEventListener('click', async () => {
+            if (!el.adminModesList) return;
+            const modesPayload = [];
+            el.adminModesList.querySelectorAll('[data-mode-key]').forEach((card) => {
+                const q = (f) => card.querySelector(`[data-mode-field="${f}"]`);
+                modesPayload.push({
+                    mode_key: card.dataset.modeKey,
+                    provider_id: q('provider_id').value ? Number(q('provider_id').value) : null,
+                    model_name: q('model_name').value.trim(),
+                    temperature: Number(q('temperature').value || 0.7),
+                    system_prompt: q('system_prompt').value,
+                });
+            });
+            try {
+                const data = await apiFetch('/api/admin/modes', {
+                    method: 'PUT',
+                    body: JSON.stringify({ modes: modesPayload }),
+                });
+                state.modes = data.modes || [];
+                updateTopBadge();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.saveAppearanceBrandingBtn?.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    site_name: (el.adminSiteName?.value || 'PHP WebUI').trim(),
+                    footer_text: (el.adminFooterText?.value || '').trim(),
+                    maintenance_mode: Boolean(el.adminMaintenanceMode?.checked),
+                    maintenance_message: (el.adminMaintenanceMessage?.value || '').trim(),
+                };
+                const data = await apiFetch('/api/admin/platform', {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                });
+                applyBranding(data.branding);
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.adminUploadFaviconBtn?.addEventListener('click', () => el.adminFaviconInput?.click());
+        el.adminFaviconInput?.addEventListener('change', async () => {
+            const file = el.adminFaviconInput.files?.[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('favicon', file);
+            try {
+                const data = await apiFetch('/api/admin/favicon', { method: 'POST', body: fd });
+                state.adminPlatform.has_favicon = true;
+                applyBranding(data.branding);
+                renderAdminPlatform();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            } finally {
+                el.adminFaviconInput.value = '';
+            }
+        });
+
+        el.adminRemoveFaviconBtn?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch('/api/admin/favicon', { method: 'DELETE' });
+                state.adminPlatform.has_favicon = false;
+                applyBranding(data.branding);
+                renderAdminPlatform();
+                alertify.success(t('deleted_success', 'Deleted'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.savePlatformBtn?.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    global_system_prompt: el.adminGlobalSystemPrompt?.value || '',
+                    show_token_counter: Boolean(el.adminShowTokenCounter?.checked),
+                    external_api_enabled: Boolean(el.adminExternalApiEnabled?.checked),
+                    allow_registration: Boolean(document.getElementById('adminAllowRegistration')?.checked),
+                    daily_token_limit: Number(document.getElementById('adminDailyTokenLimit')?.value || 0),
+                };
+                const data = await apiFetch('/api/admin/platform', {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                });
+                applyBranding(data.branding);
+                renderMessages();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.adminUploadLogoBtn?.addEventListener('click', () => el.adminLogoInput?.click());
+        el.adminLogoInput?.addEventListener('change', async () => {
+            const file = el.adminLogoInput.files?.[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('logo', file);
+            try {
+                const data = await apiFetch('/api/admin/logo', { method: 'POST', body: fd });
+                state.adminPlatform.has_logo = true;
+                applyBranding(data.branding);
+                renderAdminPlatform();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            } finally {
+                el.adminLogoInput.value = '';
+            }
+        });
+
+        el.adminRemoveLogoBtn?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch('/api/admin/logo', { method: 'DELETE' });
+                state.adminPlatform.has_logo = false;
+                applyBranding(data.branding);
+                renderAdminPlatform();
+                alertify.success(t('deleted_success', 'Deleted'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.adminGenerateApiKeyBtn?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch('/api/admin/api-key', { method: 'POST' });
+                if (el.adminApiKeyPrefix) el.adminApiKeyPrefix.textContent = data.prefix || '—';
+                if (el.adminNewApiKeyValue) el.adminNewApiKeyValue.value = data.api_key || '';
+                el.adminNewApiKeyBox?.classList.remove('d-none');
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        window.addEventListener('resize', syncSidebarUI);
+        bindVoiceInput();
+        const creditEl = document.getElementById('ecDevCredit');
+        if (creditEl) {
+            const creditLink = document.createElement('a');
+            creditLink.href = atob('aHR0cHM6Ly9naXRodWIuY29tL0FkZWwtUXVzYXk=');
+            creditLink.textContent = atob('QVE=');
+            creditLink.target = '_blank';
+            creditLink.rel = 'noopener noreferrer';
+            creditEl.textContent = atob('UEhQIFdlYlVJIERldmVsb3BlZCBieSA=');
+            creditEl.appendChild(creditLink);
+        }
+    }
+
+    async function loadAdminUsers() {
+        const listEl = document.getElementById('adminUsersList');
+        if (!listEl) return;
+        try {
+            const data = await apiFetch('/api/admin/users');
+            listEl.innerHTML = '';
+            (data.users || []).forEach((u) => {
+                const row = document.createElement('div');
+                row.className = 'ec-setting-row';
+                const isSelf = Number(u.id) === Number(state.user?.id);
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="ec-setting-name text-truncate">${R.escapeHtml(u.name)} <span class="ec-role-pill">${R.escapeHtml(u.role)}</span></div>
+                        <div class="ec-setting-desc text-truncate">${R.escapeHtml(u.email)}</div>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" ${Number(u.is_active) ? 'checked' : ''} ${isSelf ? 'disabled' : ''}>
+                    </div>
+                `;
+                const toggle = row.querySelector('input');
+                if (toggle && !isSelf) {
+                    toggle.addEventListener('change', async () => {
+                        try {
+                            await apiFetch(`/api/admin/users/${u.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ is_active: toggle.checked, role: u.role }),
+                            });
+                            alertify.success(t('saved_success', 'Saved'));
+                        } catch (err) {
+                            toggle.checked = !toggle.checked;
+                            alertify.error(err.message);
+                        }
+                    });
+                }
+                listEl.appendChild(row);
+            });
+        } catch {
+            // ignore
+        }
+    }
+
+    function init() {
+        applyTheme(state.settings.theme);
+        applyFont(state.settings.font);
+        placeComposerInWelcome();
+        syncSidebarUI();
+        renderModeDropdown();
+        renderModelOptions();
+        renderConversationsList();
+        updateProviderBanner();
+        updateSendButtonState();
+        bindEvents();
+    }
+
+    init();
+})();

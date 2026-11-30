@@ -1,0 +1,49 @@
+# Dependencies
+/vendor/
+
+# Environment & secrets
+/.env
+/.env.*
+!/.env.example
+/storage/app.key
+
+# Temporary / backup files
+*.bak
+*.tmp
+/.phpunit.result.cache
+/.php-cs-fixer.cache
+phpstan.neon.local
+/storage/backups/
+
+# Database (never commit production data)
+/storage/database/*.sqlite
+/storage/database/*.sqlite-wal
+/storage/database/*.sqlite-shm
+
+# Logs
+/storage/logs/*.log
+!/storage/logs/.gitkeep
+
+# User uploads (keep folder structure, not content)
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# PHP temp
+*.cache
+
+# Public symlinked storage (never commit DB files there either)
+/public/storage/database/*.sqlite
+/public/storage/database/*.sqlite-wal
+/public/storage/database/*.sqlite-shm
