@@ -34,6 +34,11 @@ return [
         'auth' => Env::int('RATE_LIMIT_AUTH_PER_MIN', 10),
         'api' => Env::int('RATE_LIMIT_API_PER_MIN', 60),
     ],
+    'guest' => [
+        'enabled' => Env::bool('GUEST_CHAT_ENABLED', false),
+        'daily_messages' => Env::int('GUEST_DAILY_MESSAGES', 10),
+        'mode_key' => (string) Env::get('GUEST_MODE_KEY', 'fast'),
+    ],
     'themes' => ['dark', 'light', 'system'],
     'languages' => ['ar', 'en', 'fr'],
     'fonts' => [

@@ -141,6 +141,24 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     <input type="text" class="form-control form-control-sm ec-input" id="adminMaintenanceMessage" maxlength="300" placeholder="...">
                                 </div>
 
+                                <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
+                                    <span class="ec-setting-name" data-i18n="guest_mode"><?= $esc($i18n['guest_mode']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminGuestEnabled">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminGuestLimit" data-i18n="guest_daily_limit"><?= $esc($i18n['guest_daily_limit']) ?></label>
+                                    <input type="number" min="0" max="1000" class="form-control form-control-sm ec-input" id="adminGuestLimit">
+                                    <div class="form-text small text-secondary"><?= $esc($i18n['guest_chat_hint']) ?></div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminGuestMode" data-i18n="guest_chat_mode"><?= $esc($i18n['guest_chat_mode']) ?></label>
+                                    <select class="form-select form-select-sm ec-input" id="adminGuestMode"></select>
+                                </div>
+
                                 <div class="d-flex justify-content-end">
                                     <button type="button" class="btn btn-sm ec-btn-accent" id="saveAppearanceBrandingBtn" data-i18n="save">
                                         <?= $esc($i18n['save']) ?>

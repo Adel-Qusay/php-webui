@@ -87,6 +87,14 @@ $footerText = (string) ($branding['footer_text'] ?? '');
                     </button>
                 </div>
             <?php endif; ?>
+
+            <?php if (!empty($guestEnabled)): ?>
+                <div class="ec-auth-switch mt-2 text-center">
+                    <a class="btn btn-link ec-link-muted" href="<?= $esc($guestUrl) ?>">
+                        <?= $esc($i18n['continue_as_guest']) ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
     </main>
 

@@ -12,9 +12,11 @@ $activeMode = (string) ($settings['active_mode'] ?? 'fast');
 
     <div class="ec-composer-box">
         <input type="file" id="fileAttachInput" class="d-none" accept=".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp">
+        <?php if (empty($isGuest)): ?>
         <button type="button" class="ec-composer-attach-btn" id="attachBtn" title="<?= $esc($i18n['attach_file']) ?>" aria-label="<?= $esc($i18n['attach_file']) ?>">
             <i class="bi bi-plus-lg"></i>
         </button>
+        <?php endif; ?>
 
         <textarea
             id="promptInput"
@@ -27,6 +29,12 @@ $activeMode = (string) ($settings['active_mode'] ?? 'fast');
         ></textarea>
 
         <div class="ec-composer-controls">
+            <?php if (!empty($isGuest)): ?>
+                <span class="ec-top-status" title="<?= $esc($i18n['guest_mode']) ?>">
+                    <i class="bi bi-person"></i>
+                    <span><?= $esc(ucfirst($activeMode)) ?></span>
+                </span>
+            <?php else: ?>
             <div class="ec-mode-dropdown-wrap">
                 <button type="button" class="ec-mode-trigger" id="modeTriggerBtn" aria-expanded="false">
                     <span id="activeModeLabel"><?= $esc(ucfirst($activeMode)) ?></span>
@@ -41,6 +49,7 @@ $activeMode = (string) ($settings['active_mode'] ?? 'fast');
                     </div>
                 </div>
             </div>
+            <?php endif; ?>
 
             <button type="button" class="ec-icon-btn ec-mic-btn" id="micBtn" title="<?= $esc($i18n['voice_input']) ?>" aria-label="<?= $esc($i18n['voice_input']) ?>">
                 <i class="bi bi-mic"></i>

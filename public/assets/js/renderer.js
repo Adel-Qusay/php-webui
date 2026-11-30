@@ -251,7 +251,75 @@
         return html;
     }
 
-    function enhanceCodeBlocks(container, copyLabel, copiedLabel) {
+    const PREVIEWABLE_LANGS = new Set(['html', 'svg', 'xml', 'xhtml']);
+
+    let previewOverlay = null;
+
+    function buildPreviewDocument(code, lang) {
+        const csp = "default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src data: https:; media-src data: https:;";
+        const body = lang === 'svg' ? `<div class="ec-svg-stage">${code}</div>` : code;
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + `<meta http-equiv="Content-Security-Policy" content="${csp}">`
+            + '<style>html,body{margin:0;min-height:100%;background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}'
+            + '.ec-svg-stage{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}</style>'
+            + '</head><body>' + body + '</body></html>';
+    }
+
+    function ensurePreviewOverlay() {
+        if (previewOverlay || typeof document === 'undefined') {
+            return previewOverlay;
+        }
+        previewOverlay = document.createElement('div');
+        previewOverlay.className = 'ec-preview-overlay d-none';
+        previewOverlay.innerHTML = '<div class="ec-preview-dialog" role="dialog" aria-modal="true">'
+            + '<div class="ec-preview-header"><span class="ec-preview-title"></span>'
+            + '<button type="button" class="ec-icon-btn ec-preview-close" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>'
+            + '<div class="ec-preview-frame-wrap"></div></div>';
+        document.body.appendChild(previewOverlay);
+        previewOverlay.addEventListener('click', (event) => {
+            if (event.target === previewOverlay) {
+                closeHtmlPreview();
+            }
+        });
+        previewOverlay.querySelector('.ec-preview-close')?.addEventListener('click', () => closeHtmlPreview());
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && previewOverlay && !previewOverlay.classList.contains('d-none')) {
+                closeHtmlPreview();
+            }
+        });
+        return previewOverlay;
+    }
+
+    function openHtmlPreview(code, lang) {
+        const overlay = ensurePreviewOverlay();
+        if (!overlay) return;
+        const wrap = overlay.querySelector('.ec-preview-frame-wrap');
+        const title = overlay.querySelector('.ec-preview-title');
+        if (!wrap || !title) return;
+
+        wrap.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.className = 'ec-preview-frame';
+        iframe.setAttribute('sandbox', 'allow-forms allow-modals allow-popups');
+        iframe.setAttribute('referrerpolicy', 'no-referrer');
+        iframe.setAttribute('title', `${String(lang).toUpperCase()} preview`);
+        iframe.srcdoc = buildPreviewDocument(String(code || ''), String(lang || '').toLowerCase());
+        wrap.appendChild(iframe);
+
+        title.textContent = `${String(lang).toUpperCase()} preview`;
+        overlay.classList.remove('d-none');
+        overlay.querySelector('.ec-preview-close')?.focus();
+    }
+
+    function closeHtmlPreview() {
+        if (!previewOverlay) return;
+        previewOverlay.classList.add('d-none');
+        const wrap = previewOverlay.querySelector('.ec-preview-frame-wrap');
+        if (wrap) wrap.innerHTML = '';
+    }
+
+    function enhanceCodeBlocks(container, copyLabel, copiedLabel, previewLabel) {
         if (!container) return;
         const blocks = container.querySelectorAll('pre code');
         blocks.forEach((codeEl) => {
@@ -277,6 +345,32 @@
                 } catch {
                     // ignore highlight errors
                 }
+            }
+
+            const langMatch = Array.from(codeEl.classList).find((c) => c.startsWith('language-'));
+            const previewLang = langMatch ? langMatch.slice(9).toLowerCase() : '';
+            const blockEl = codeEl.closest('.ec-code-block');
+            const headerEl = blockEl?.querySelector('.ec-code-header');
+            if (
+                blockEl
+                && headerEl
+                && PREVIEWABLE_LANGS.has(previewLang)
+                && !headerEl.querySelector('[data-preview-code]')
+            ) {
+                const previewBtn = document.createElement('button');
+                previewBtn.type = 'button';
+                previewBtn.className = 'ec-copy-code-btn';
+                previewBtn.dataset.previewCode = '1';
+                previewBtn.title = previewLabel || 'Preview';
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-eye';
+                const label = document.createElement('span');
+                label.textContent = previewLabel || 'Preview';
+                previewBtn.append(icon, label);
+                previewBtn.addEventListener('click', () => {
+                    openHtmlPreview(codeEl.textContent || '', previewLang);
+                });
+                headerEl.insertBefore(previewBtn, headerEl.querySelector('[data-copy-code]'));
             }
         });
 
@@ -306,5 +400,6 @@
         renderStreaming,
         enhanceCodeBlocks,
         escapeHtml,
+        openHtmlPreview,
     };
 })();

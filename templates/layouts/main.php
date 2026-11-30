@@ -37,18 +37,22 @@ $faviconSrc = !empty($branding['has_favicon'])
 </head>
 <body>
     <div class="ec-app-shell">
-        <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'sidebar.php'; ?>
+        <?php if (empty($isGuest)): ?>
+            <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'sidebar.php'; ?>
+        <?php endif; ?>
 
         <main class="ec-main">
             <header class="ec-topbar">
                 <div class="ec-topbar-start">
+                    <?php if (empty($isGuest)): ?>
                     <button type="button" class="ec-icon-btn <?= !empty($settings['sidebar_open']) ? 'd-md-none' : '' ?>" id="topbarSidebarBtn" title="<?= $esc($i18n['toggle_sidebar']) ?>" aria-label="<?= $esc($i18n['toggle_sidebar']) ?>">
                         <i class="bi bi-layout-sidebar"></i>
                     </button>
                     <button type="button" class="ec-icon-btn <?= !empty($settings['sidebar_open']) ? 'd-md-none' : '' ?>" id="topbarSearchBtn" title="<?= $esc($i18n['search_chats']) ?>" aria-label="<?= $esc($i18n['search_chats']) ?>">
                         <i class="bi bi-search"></i>
                     </button>
-                    <button type="button" class="ec-icon-btn <?= !empty($settings['sidebar_open']) ? 'd-md-none' : '' ?>" id="topbarNewChatBtn" title="<?= $esc($i18n['new_chat']) ?>" aria-label="<?= $esc($i18n['new_chat']) ?>">
+                    <?php endif; ?>
+                    <button type="button" class="ec-icon-btn" id="topbarNewChatBtn" title="<?= $esc($i18n['new_chat']) ?>" aria-label="<?= $esc($i18n['new_chat']) ?>">
                         <i class="bi bi-plus-circle"></i>
                     </button>
                     <div class="ec-brand-mark ms-1" id="topbarBrandMark">
@@ -67,6 +71,13 @@ $faviconSrc = !empty($branding['has_favicon'])
                         <i class="bi bi-stars"></i>
                         <span id="activeModelBadgeText"><?= $esc($appName) ?></span>
                     </span>
+                    <?php if (!empty($isGuest)): ?>
+                        <span class="ec-top-status" id="guestQuotaBadge" data-limit="<?= (int) ($guestQuota['limit'] ?? 0) ?>">
+                            <i class="bi bi-hourglass-split"></i>
+                            <span id="guestQuotaText"><?= $esc(str_replace('{n}', (string) ($guestQuota['remaining'] ?? 0), (string) $i18n['messages_left'])) ?></span>
+                        </span>
+                        <a class="btn btn-sm ec-btn-accent" id="guestSignInBtn" href="<?= $esc($loginUrl) ?>"><?= $esc($i18n['sign_in']) ?></a>
+                    <?php else: ?>
                     <button type="button" class="ec-private-btn" id="privateToggleBtn" aria-pressed="false">
                         <svg class="ec-ghost-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 2a7 7 0 0 0-7 7v11l2.5-2 2.5 2 2-2 2 2 2.5-2 2.5 2V9a7 7 0 0 0-7-7z"/>
@@ -75,6 +86,7 @@ $faviconSrc = !empty($branding['has_favicon'])
                         </svg>
                         <span data-i18n="private_chat"><?= $esc($i18n['private_chat']) ?></span>
                     </button>
+                    <?php endif; ?>
                 </div>
             </header>
 
@@ -132,7 +144,9 @@ $faviconSrc = !empty($branding['has_favicon'])
         <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'composer.php'; ?>
     </div>
 
-    <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'settings' . DIRECTORY_SEPARATOR . 'modal.php'; ?>
+    <?php if (empty($isGuest)): ?>
+        <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'settings' . DIRECTORY_SEPARATOR . 'modal.php'; ?>
+    <?php endif; ?>
 
     <script id="app-bootstrap" type="application/json"><?= json_encode($bootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

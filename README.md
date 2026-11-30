@@ -25,6 +25,7 @@ PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build st
 - [Requirements](#requirements)
 - [Quick Start](#quick-start)
 - [First-Run Setup](#first-run-setup)
+- [Guest Access](#guest-access)
 - [Configuration](#configuration)
 - [Production Deployment](#production-deployment)
 - [External REST API](#external-rest-api)
@@ -83,6 +84,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 
 - **Real-time streaming** responses over Server-Sent Events (SSE) with stop, regenerate, and edit-message actions.
 - **Rich rendering**: Markdown, nested BBCode, pipe tables, task lists, and syntax-highlighted code blocks with one-click copy.
+- **Sandboxed HTML preview**: render `html`, `svg`, and `xml` code blocks inside an isolated iframe (no scripts, no same-origin access).
 - **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
 - **Searchable history** with rename, delete, and export to Markdown or JSON.
@@ -105,6 +107,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - User management: create, rename, change role, activate/deactivate accounts.
 - Maintenance mode with a custom message.
 - Registration toggle and platform-wide settings.
+- Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
 - External REST API toggle with a rotatable bearer token.
 
 ### Security
@@ -195,6 +198,27 @@ Open <http://127.0.0.1:8000>. The included `router.php` serves assets directly a
 
 ---
 
+## Guest Access
+
+Guest access lets visitors try the assistant without an account. It is **off by default**, and it stays disabled while maintenance mode is active or before the first administrator account exists.
+
+Enable it in **Settings → Platform & API → Guest mode**:
+
+- turn the toggle on;
+- set the daily message limit (default `10`);
+- pick the mode (provider/model mapping) guests are allowed to use.
+
+Behaviour:
+
+- Guest chats are fully ephemeral: no conversation, message, or upload rows are written to the database.
+- The quota is counted per browser session **and** per client IP, and resets at 00:00 UTC.
+- Guests cannot upload files, export chats, use the library, change settings, or call the external REST API.
+- The limit and mode can also be seeded through `.env` (`GUEST_*`), but values saved in the admin panel take precedence.
+
+> Behind a reverse proxy, make sure `REMOTE_ADDR` carries the real client IP; otherwise every guest shares one IP-based quota.
+
+---
+
 ## Configuration
 
 All settings live in `.env`:
@@ -207,6 +231,9 @@ All settings live in `.env`:
 | `APP_URL` | `http://localhost` | Public base URL (optional, kept for reverse-proxy setups). |
 | `APP_KEY` | *(empty)* | Optional 32+ char secret. If empty, a key is generated in `storage/app.key`. |
 | `ALLOW_REGISTRATION` | `true` | Allow self-service sign-ups after the admin exists. |
+| `GUEST_CHAT_ENABLED` | `false` | Environment fallback for guest access; the admin panel toggle wins. |
+| `GUEST_DAILY_MESSAGES` | `10` | Default daily message limit for guests. |
+| `GUEST_MODE_KEY` | `fast` | Mode used for guest chats (provider/model mapping). |
 | `DB_PATH` | `storage/database/php-webui.sqlite` | SQLite file path (relative to the project root or absolute). |
 | `MAX_UPLOAD_BYTES` | `5242880` | Maximum upload size (5 MB). |
 | `RATE_LIMIT_CHAT_PER_MIN` | `30` | Chat requests allowed per minute per IP. |
@@ -369,6 +396,7 @@ Operational notes:
 - Provider API keys are encrypted with a key in `storage/app.key`. Losing that file means re-entering every provider key; leaking it means rotating them.
 - Uploads are validated by MIME type and extension, but they are still user content: keep `storage/uploads/` outside the document root.
 - The external API token is stored as a SHA-256 hash and shown only once at generation time.
+- HTML/SVG preview runs inside a sandboxed iframe without `allow-same-origin` or `allow-scripts`; the page CSP blocks inline scripts too, so a preview cannot reach the app, its cookies, or local storage.
 
 ---
 

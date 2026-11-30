@@ -44,7 +44,14 @@
         adminModes: [],
         adminDrivers: {},
         adminPlatform: {},
+        guest: Boolean(boot.guest),
+        guestQuota: boot.guestQuota || null,
+        loginUrl: boot.loginUrl || '',
     };
+
+    if (state.guest) {
+        state.isPrivate = true;
+    }
 
     const el = {
         sidebar: document.getElementById('ecSidebar'),
@@ -118,6 +125,11 @@
         adminGlobalSystemPrompt: document.getElementById('adminGlobalSystemPrompt'),
         adminFooterText: document.getElementById('adminFooterText'),
         adminShowTokenCounter: document.getElementById('adminShowTokenCounter'),
+        adminGuestEnabled: document.getElementById('adminGuestEnabled'),
+        adminGuestLimit: document.getElementById('adminGuestLimit'),
+        adminGuestMode: document.getElementById('adminGuestMode'),
+        guestQuotaBadge: document.getElementById('guestQuotaBadge'),
+        guestQuotaText: document.getElementById('guestQuotaText'),
         adminExternalApiEnabled: document.getElementById('adminExternalApiEnabled'),
         adminExternalApiEndpoint: document.getElementById('adminExternalApiEndpoint'),
         adminApiKeyPrefix: document.getElementById('adminApiKeyPrefix'),
@@ -310,6 +322,24 @@
     // =========================================================================
     // Provider & Mode Controls
     // =========================================================================
+    function updateGuestQuota(remaining) {
+        if (!state.guest) return;
+        const rem = Math.max(0, Number(remaining) || 0);
+        state.guestQuota = Object.assign({}, state.guestQuota || {}, { remaining: rem });
+        if (el.guestQuotaText) {
+            el.guestQuotaText.textContent = t('messages_left', '{n} messages left today').replace('{n}', String(rem));
+        }
+        el.guestQuotaBadge?.classList.toggle('ec-guest-quota-empty', rem <= 0);
+    }
+
+    function applyGuestUi() {
+        if (!state.guest) return;
+        state.isPrivate = true;
+        el.attachBtn?.classList.add('d-none');
+        if (el.fileAttachInput) el.fileAttachInput.disabled = true;
+        updateGuestQuota(state.guestQuota?.remaining ?? 0);
+    }
+
     function updateProviderBanner() {
         const hasProviders = state.providers.length > 0;
         el.noProviderBanner?.classList.toggle('d-none', hasProviders);
@@ -594,7 +624,7 @@
         state.messages.forEach((msg) => {
             el.messagesContainer.appendChild(buildMessageElement(msg));
         });
-        R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied'));
+        R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied'), t('preview', 'Preview'));
     }
 
     function buildMessageElement(msg) {
@@ -632,9 +662,12 @@
             actions.className = 'ec-msg-actions';
 
             const copyBtn = createActionBtn('bi-clipboard', t('copy', 'Copy'), () => copyText(msg.content || '', copyBtn));
-            const editBtn = createActionBtn('bi-pencil', t('edit', 'Edit'), () => beginInlineEdit(wrapper, msg));
-            const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
-            actions.append(copyBtn, editBtn, delBtn);
+            actions.append(copyBtn);
+            if (!state.guest) {
+                const editBtn = createActionBtn('bi-pencil', t('edit', 'Edit'), () => beginInlineEdit(wrapper, msg));
+                const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
+                actions.append(editBtn, delBtn);
+            }
             wrapper.appendChild(actions);
         } else {
             const body = document.createElement('div');
@@ -653,9 +686,12 @@
                 actions.className = 'ec-msg-actions';
 
                 const copyBtn = createActionBtn('bi-clipboard', t('copy', 'Copy'), () => copyText(msg.content || '', copyBtn));
-                const regenBtn = createActionBtn('bi-arrow-clockwise', t('regenerate', 'Regenerate'), () => regenerateLatest());
-                const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
-                actions.append(copyBtn, regenBtn, delBtn);
+                actions.append(copyBtn);
+                if (!state.guest) {
+                    const regenBtn = createActionBtn('bi-arrow-clockwise', t('regenerate', 'Regenerate'), () => regenerateLatest());
+                    const delBtn = createActionBtn('bi-trash3', t('delete', 'Delete'), () => deleteMessage(msg));
+                    actions.append(regenBtn, delBtn);
+                }
 
                 if (msg.model_name || (state.branding?.show_token_counter && Number(msg.tokens_used || 0) > 0)) {
                     const meta = document.createElement('span');
@@ -797,7 +833,15 @@
         const content = (el.promptInput?.value || '').trim();
         if (!content) return;
 
-        const attachmentsSnapshot = [...state.pendingAttachments];
+        if (state.guest) {
+            const remaining = Number(state.guestQuota?.remaining);
+            if (Number.isFinite(remaining) && remaining <= 0) {
+                alertify.error(t('guest_limit_reached', 'Daily guest limit reached. Please sign in to continue.'));
+                return;
+            }
+        }
+
+        const attachmentsSnapshot = state.guest ? [] : [...state.pendingAttachments];
         const attachmentIds = attachmentsSnapshot.map((a) => a.id);
 
         if (el.promptInput) {
@@ -818,15 +862,15 @@
         state.messages.push(tempUserMsg);
 
         const payload = {
-            conversation_id: state.isPrivate ? null : state.activeConversationId,
+            conversation_id: state.guest || state.isPrivate ? null : state.activeConversationId,
             content,
             mode_key: state.settings.active_mode,
-            provider_id: state.selectedProviderId,
-            model_name: state.selectedModelName,
-            is_private: state.isPrivate ? 1 : 0,
-            attachment_ids: attachmentIds,
+            provider_id: state.guest ? null : state.selectedProviderId,
+            model_name: state.guest ? '' : state.selectedModelName,
+            is_private: state.guest || state.isPrivate ? 1 : 0,
+            attachment_ids: state.guest ? [] : attachmentIds,
         };
-        if (state.isPrivate) {
+        if (state.isPrivate || state.guest) {
             payload.history = state.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
         }
 
@@ -885,7 +929,7 @@
                     const body = lastWrapper?.querySelector('.ec-msg-assistant-body');
                     if (body) {
                         body.innerHTML = R.renderStreaming(streamingMsg.content);
-                        R.enhanceCodeBlocks(body, t('copy', 'Copy'), t('copied', 'Copied'));
+                        R.enhanceCodeBlocks(body, t('copy', 'Copy'), t('copied', 'Copied'), t('preview', 'Preview'));
                         scrollToBottom(false);
                     }
                 });
@@ -919,6 +963,9 @@
                         if (tempUserMsgRef && parsed.user_message_id) {
                             tempUserMsgRef.id = Number(parsed.user_message_id);
                         }
+                        if (typeof parsed.guest_remaining === 'number') {
+                            updateGuestQuota(parsed.guest_remaining);
+                        }
                     } else if (eventName === 'chunk') {
                         streamingMsg.content += String(parsed.text || '');
                         scheduleStreamRender();
@@ -932,6 +979,9 @@
                         streamingMsg.duration_ms = Number(finalMsg.duration_ms || 0);
                         streamingMsg.tokens_per_sec = Number(finalMsg.tokens_per_sec || 0);
                         streamingMsg.isStreaming = false;
+                        if (typeof parsed.guest_remaining === 'number') {
+                            updateGuestQuota(parsed.guest_remaining);
+                        }
                     } else if (eventName === 'error') {
                         throw new Error(parsed.message || t('error_generic', 'Provider error'));
                     }
@@ -954,7 +1004,7 @@
             streamingMsg.isStreaming = false;
             updateSendButtonState();
             renderMessages();
-            requestAnimationFrame(() => R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied')));
+            requestAnimationFrame(() => R.enhanceCodeBlocks(el.messagesContainer, t('copy', 'Copy'), t('copied', 'Copied'), t('preview', 'Preview')));
             scrollToBottom(false);
             if (!state.isPrivate) {
                 refreshConversations(false).catch(() => {});
@@ -1203,6 +1253,20 @@
         if (regEl) regEl.checked = Boolean(p.allow_registration);
         const limEl = document.getElementById('adminDailyTokenLimit');
         if (limEl) limEl.value = String(p.daily_token_limit || 0);
+        if (el.adminGuestEnabled) el.adminGuestEnabled.checked = Boolean(p.guest_chat_enabled);
+        if (el.adminGuestLimit) el.adminGuestLimit.value = String(p.guest_daily_messages ?? 10);
+        if (el.adminGuestMode) {
+            el.adminGuestMode.innerHTML = '';
+            (state.adminModes || []).forEach((mode) => {
+                const opt = document.createElement('option');
+                opt.value = String(mode.mode_key || '');
+                opt.textContent = String(mode.label || mode.mode_key || '');
+                if (String(mode.mode_key) === String(p.guest_mode_key || 'fast')) {
+                    opt.selected = true;
+                }
+                el.adminGuestMode.appendChild(opt);
+            });
+        }
         loadAdminUsers();
         if (el.adminExternalApiEnabled) el.adminExternalApiEnabled.checked = Boolean(p.external_api_enabled);
         if (el.adminApiKeyPrefix) el.adminApiKeyPrefix.textContent = p.external_api_key_prefix || '—';
@@ -1662,6 +1726,9 @@
                     footer_text: (el.adminFooterText?.value || '').trim(),
                     maintenance_mode: Boolean(el.adminMaintenanceMode?.checked),
                     maintenance_message: (el.adminMaintenanceMessage?.value || '').trim(),
+                    guest_chat_enabled: Boolean(el.adminGuestEnabled?.checked),
+                    guest_daily_messages: Number(el.adminGuestLimit?.value || 0),
+                    guest_mode_key: el.adminGuestMode?.value || 'fast',
                 };
                 const data = await apiFetch('/api/admin/platform', {
                     method: 'PUT',
@@ -1827,6 +1894,7 @@
     function init() {
         applyTheme(state.settings.theme);
         applyFont(state.settings.font);
+        applyGuestUi();
         placeComposerInWelcome();
         syncSidebarUI();
         renderModeDropdown();

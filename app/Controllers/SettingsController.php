@@ -87,6 +87,9 @@ final class SettingsController
             'external_api_key_prefix' => $allApp['external_api_key_prefix'] ?? '',
             'allow_registration' => ($allApp['allow_registration'] ?? '1') === '1',
             'daily_token_limit' => (int) ($allApp['daily_token_limit'] ?? 0),
+            'guest_chat_enabled' => ($allApp['guest_chat_enabled'] ?? '0') === '1',
+            'guest_daily_messages' => (int) ($allApp['guest_daily_messages'] ?? 10),
+            'guest_mode_key' => (string) ($allApp['guest_mode_key'] ?? 'fast'),
         ];
 
         Response::json([
@@ -139,6 +142,18 @@ final class SettingsController
         }
         if (array_key_exists('daily_token_limit', $body)) {
             $updates['daily_token_limit'] = (string) max(0, (int) $body['daily_token_limit']);
+        }
+        if (array_key_exists('guest_chat_enabled', $body)) {
+            $updates['guest_chat_enabled'] = !empty($body['guest_chat_enabled']) ? '1' : '0';
+        }
+        if (array_key_exists('guest_daily_messages', $body)) {
+            $updates['guest_daily_messages'] = (string) max(0, min(1000, (int) $body['guest_daily_messages']));
+        }
+        if (array_key_exists('guest_mode_key', $body)) {
+            $guestMode = InputValidator::cleanString($body['guest_mode_key'] ?? 'fast', 20, false, 'guest mode');
+            if (in_array($guestMode, $this->config['modes'], true)) {
+                $updates['guest_mode_key'] = $guestMode;
+            }
         }
 
         if ($updates !== []) {

@@ -22,6 +22,7 @@ use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
 use App\Services\Security\CryptoService;
+use App\Services\Security\GuestQuota;
 use App\Services\Security\RateLimiter;
 use App\Services\Security\SsrfGuard;
 
@@ -84,6 +85,7 @@ $messageModel = new MessageModel($pdo);
 $providerModel = new ProviderModel($pdo, $crypto);
 $attachmentModel = new AttachmentModel($pdo);
 $rateLimiter = new RateLimiter($pdo);
+$guestQuota = new GuestQuota($pdo);
 
 $providerManager = new ProviderManager($providerModel, $appSettingsModel);
 $renderer = new ContentRenderer();
@@ -100,6 +102,7 @@ $chatController = new ChatController(
     $attachmentModel,
     $providerManager,
     $renderer,
+    $guestQuota,
     $logger,
     $config
 );

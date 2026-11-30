@@ -17,6 +17,7 @@ use App\Models\SettingsModel;
 use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
+use App\Services\Security\GuestQuota;
 use App\Services\Security\InputValidator;
 use App\Services\Security\SessionService;
 
@@ -33,6 +34,7 @@ final class ChatController
         private AttachmentModel $attachmentModel,
         private ProviderManager $providerManager,
         private ContentRenderer $renderer,
+        private GuestQuota $guestQuota,
         private Logger $logger,
         private array $config
     ) {
@@ -55,7 +57,68 @@ final class ChatController
             $i18n = I18n::all($lang);
             $needsSetup = $this->userModel->countUsers() === 0;
             $allowRegistration = !empty($this->config['allow_registration']);
-            require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'auth' . DIRECTORY_SEPARATOR . 'auth.php';
+            $guestEnabled = !$needsSetup && empty($branding['maintenance_mode']) && $this->guestEnabled();
+            $guestUrl = $useQueryRoute ? "{$basePath}/index.php?_route=/" : "{$basePath}/";
+            $loginUrl = $useQueryRoute ? "{$basePath}/index.php?_route=/&auth=1" : "{$basePath}/?auth=1";
+
+            if (!$guestEnabled || isset($_GET['auth'])) {
+                require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'auth' . DIRECTORY_SEPARATOR . 'auth.php';
+                return;
+            }
+
+            // Account-less guest chat: ephemeral conversation with a daily quota.
+            $isGuest = true;
+            $guestId = GuestQuota::ensureGuestId();
+            $guestLimit = $this->guestDailyLimit();
+            $guestUsed = $this->guestQuota->used($guestId);
+            $guestQuotaInfo = [
+                'limit' => $guestLimit,
+                'used' => $guestUsed,
+                'remaining' => max(0, $guestLimit - $guestUsed),
+            ];
+            $guestMode = $this->guestModeKey();
+            $settings = [
+                'user_id' => 0,
+                'theme' => 'dark',
+                'language' => $lang,
+                'font' => 'Inter',
+                'sidebar_open' => 0,
+                'active_mode' => $guestMode,
+            ];
+            $font = 'Inter';
+            $fontCss = $this->config['fonts'][$font];
+            $user = [
+                'id' => 0,
+                'name' => (string) ($i18n['guest_user'] ?? 'Guest'),
+                'email' => '',
+                'role' => 'guest',
+                'is_active' => 1,
+            ];
+            $initialConversations = ['items' => [], 'total' => 0];
+            $activeProviders = $this->providerModel->listActiveForChat();
+            $modes = $this->providerModel->listModes();
+            $fontsList = array_keys($this->config['fonts']);
+
+            $bootstrap = [
+                'basePath' => $basePath,
+                'useQueryRoute' => $useQueryRoute,
+                'csrfToken' => $csrfToken,
+                'user' => $user,
+                'settings' => $settings,
+                'branding' => $branding,
+                'i18n' => $i18n,
+                'dir' => $dir,
+                'fonts' => $this->config['fonts'],
+                'conversations' => [],
+                'conversationsTotal' => 0,
+                'providers' => $activeProviders,
+                'modes' => $modes,
+                'guest' => true,
+                'guestQuota' => $guestQuotaInfo,
+                'loginUrl' => $loginUrl,
+            ];
+
+            require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'layouts' . DIRECTORY_SEPARATOR . 'main.php';
             return;
         }
 
@@ -95,6 +158,28 @@ final class ChatController
         ];
 
         require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'layouts' . DIRECTORY_SEPARATOR . 'main.php';
+    }
+
+    private function guestEnabled(): bool
+    {
+        $default = !empty($this->config['guest']['enabled']) ? '1' : '0';
+
+        return $this->appSettingsModel->get('guest_chat_enabled', $default) === '1';
+    }
+
+    private function guestDailyLimit(): int
+    {
+        $default = (string) max(0, (int) ($this->config['guest']['daily_messages'] ?? 10));
+
+        return max(0, (int) $this->appSettingsModel->get('guest_daily_messages', $default));
+    }
+
+    private function guestModeKey(): string
+    {
+        $default = (string) ($this->config['guest']['mode_key'] ?? 'fast');
+        $mode = $this->appSettingsModel->get('guest_mode_key', $default);
+
+        return in_array($mode, $this->config['modes'], true) ? $mode : 'fast';
     }
 
     public function listConversations(): void
@@ -351,8 +436,18 @@ final class ChatController
      */
     public function sendStream(): void
     {
-        $user = $this->auth->requireUser();
-        if (!$user || !$this->auth->requireCsrf() || !$this->auth->enforceRateLimit('chat', (int) $user['id'])) {
+        $user = $this->auth->currentUser();
+        $isGuest = false;
+        if (!$user) {
+            if (!$this->guestEnabled()) {
+                Response::error('Authentication required.', 401);
+                return;
+            }
+            $isGuest = true;
+        }
+
+        $userId = $user ? (int) $user['id'] : 0;
+        if (!$this->auth->requireCsrf() || !$this->auth->enforceRateLimit('chat', $user ? $userId : null)) {
             return;
         }
 
@@ -364,14 +459,16 @@ final class ChatController
             return;
         }
 
+        if ($isGuest) {
+            $this->streamGuest($content, $body);
+            return;
+        }
+
         $modeKey = isset($body['mode_key']) && in_array($body['mode_key'], $this->config['modes'], true)
             ? (string) $body['mode_key']
             : 'fast';
         $providerId = isset($body['provider_id']) && (int) $body['provider_id'] > 0 ? (int) $body['provider_id'] : null;
         $modelName = isset($body['model_name']) ? InputValidator::cleanString($body['model_name'], 120, true, 'model') : '';
-        $isPrivate = !empty($body['is_private']) ? 1 : 0;
-
-        $userId = (int) $user['id'];
         $isPrivate = !empty($body['is_private']) ? 1 : 0;
 
         if ($isPrivate === 1) {
@@ -440,6 +537,8 @@ final class ChatController
         while (ob_get_level() > 0) {
             @ob_end_flush();
         }
+        // Keep one buffer so Flight's own ob_get_clean() at the end returns a string.
+        ob_start();
         if (class_exists(\Flight::class, false)) {
             \Flight::response()->markAsSent();
         }
@@ -539,13 +638,43 @@ final class ChatController
         }
     }
 
+    private function streamGuest(string $content, array $body): void
+    {
+        $limit = $this->guestDailyLimit();
+        $guestId = GuestQuota::ensureGuestId();
+        $used = $this->guestQuota->used($guestId);
+
+        if ($limit <= 0 || $used >= $limit || !$this->guestQuota->tryConsume($guestId, $limit)) {
+            $i18n = I18n::all(I18n::normalizeLang($_SESSION['guest_lang'] ?? 'en'));
+            Response::error((string) ($i18n['guest_limit_reached'] ?? 'Guest daily limit reached.'), 429);
+            return;
+        }
+
+        $history = [];
+        $rawHistory = is_array($body['history'] ?? null) ? array_slice($body['history'], -10) : [];
+        foreach ($rawHistory as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $role = ($item['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+            $text = trim((string) ($item['content'] ?? ''));
+            if ($text !== '') {
+                $history[] = ['role' => $role, 'content' => mb_substr($text, 0, 4000, 'UTF-8')];
+            }
+        }
+
+        $remaining = max(0, $limit - $used - 1);
+        $this->streamEphemeralPrivate(0, $content, $history, $this->guestModeKey(), null, '', $remaining);
+    }
+
     private function streamEphemeralPrivate(
         int $userId,
         string $content,
         array $history,
         string $modeKey,
         ?int $providerId,
-        string $modelName
+        string $modelName,
+        ?int $guestRemaining = null
     ): void {
         session_write_close();
 
@@ -558,8 +687,18 @@ final class ChatController
         while (ob_get_level() > 0) {
             @ob_end_flush();
         }
+        // Keep one buffer so Flight's own ob_get_clean() at the end returns a string.
+        ob_start();
         if (class_exists(\Flight::class, false)) {
             \Flight::response()->markAsSent();
+        }
+
+        if ($guestRemaining !== null) {
+            $this->emitSse('meta', [
+                'conversation' => null,
+                'user_message_id' => 0,
+                'guest_remaining' => $guestRemaining,
+            ]);
         }
 
         $contextMessages = [];
@@ -593,6 +732,7 @@ final class ChatController
 
             $this->emitSse('done', [
                 'conversation_id' => null,
+                'guest_remaining' => $guestRemaining,
                 'message' => [
                     'id' => 0,
                     'role' => 'assistant',
@@ -619,6 +759,7 @@ final class ChatController
     {
         echo "event: {$event}\n";
         echo 'data: ' . (json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') . "\n\n";
+        @ob_flush();
         @flush();
     }
 
