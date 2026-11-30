@@ -25,6 +25,10 @@ return [
     'max_upload_bytes' => Env::int('MAX_UPLOAD_BYTES', 5 * 1024 * 1024),
     'max_message_chars' => 32000,
     'max_title_chars' => 160,
+    'ssrf_allowed_hosts' => array_values(array_filter(array_map(
+        static fn (string $value): string => trim($value),
+        explode(',', (string) Env::get('SSRF_ALLOWED_HOSTS', ''))
+    ), static fn (string $value): bool => $value !== '')),
     'rate_limits' => [
         'chat' => Env::int('RATE_LIMIT_CHAT_PER_MIN', 30),
         'auth' => Env::int('RATE_LIMIT_AUTH_PER_MIN', 10),

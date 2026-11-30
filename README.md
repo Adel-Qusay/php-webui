@@ -28,6 +28,7 @@ PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build st
 - [Configuration](#configuration)
 - [Production Deployment](#production-deployment)
 - [External REST API](#external-rest-api)
+- [Local LLMs (Ollama, LM Studio)](#local-llms-ollama-lm-studio)
 - [Project Structure](#project-structure)
 - [Security](#security)
 - [Roadmap](#roadmap)
@@ -90,6 +91,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 ### AI engine
 
 - **7 provider drivers**: OpenAI, Google Gemini, Anthropic Claude, Groq, xAI Grok, OpenRouter, and any custom OpenAI-compatible API.
+- **Local LLMs**: run Ollama, LM Studio, llama.cpp or vLLM and connect through the OpenAI-compatible driver (with an explicit endpoint allowlist).
 - **5 configurable modes** — `Fast`, `Build`, `Auto`, `Expert`, `Heavy` — each mapped to a provider, model, temperature, and system prompt.
 - **Per-chat overrides**: users can pick a different active provider/model for a single conversation.
 - **Global system prompt** guardrails applied before modes and API calls (caller-supplied system messages are ignored).
@@ -210,6 +212,7 @@ All settings live in `.env`:
 | `RATE_LIMIT_CHAT_PER_MIN` | `30` | Chat requests allowed per minute per IP. |
 | `RATE_LIMIT_AUTH_PER_MIN` | `10` | Login/registration attempts per minute per IP. |
 | `RATE_LIMIT_API_PER_MIN` | `60` | External API requests per minute per IP. |
+| `SSRF_ALLOWED_HOSTS` | *(empty)* | Comma-separated `host` or `host:port` allowed to resolve to private addresses. Only needed for local LLM servers. |
 
 Platform settings (site name, logo, registration toggle, maintenance mode, external API, provider keys) are stored in the database and managed from the admin panel.
 
@@ -291,6 +294,38 @@ Request fields:
 | `provider_id` | no | Force a specific configured provider. |
 
 The response follows the OpenAI `chat.completion` shape (`choices[0].message.content`, `usage.total_tokens`).
+
+---
+
+## Local LLMs (Ollama, LM Studio)
+
+PHP WebUI can talk to any server that exposes an OpenAI-compatible API, including models running on your own machine or LAN. Local endpoints are blocked by the default SSRF protection, so the host must be explicitly allowlisted.
+
+1. Add the endpoint to `.env` (comma-separated, `host` or `host:port`):
+
+   ```env
+   # Tighter: allow only this host and port
+   SSRF_ALLOWED_HOSTS=127.0.0.1:11434
+   # Multiple servers
+   # SSRF_ALLOWED_HOSTS=127.0.0.1:11434,192.168.1.50,ollama.internal
+   ```
+
+2. Restart PHP / PHP-FPM so the new value is loaded.
+
+3. In **Settings → AI Providers → Add Custom Provider**, choose the driver `Custom OpenAI-Compatible API` and enter the base endpoint. `/chat/completions` is appended automatically.
+
+4. Set the default model to the local model ID (for example `llama3.1:8b`).
+
+| Server | Base endpoint | Notes |
+|---|---|---|
+| Ollama | `http://127.0.0.1:11434/v1` | Set `OLLAMA_HOST=0.0.0.0` when PHP runs in another container or VM |
+| LM Studio | `http://127.0.0.1:1234/v1` | Enable “Serve on Local Network” if the server is remote |
+| llama.cpp (`llama-server`) | `http://127.0.0.1:8080/v1` | |
+| vLLM | `http://127.0.0.1:8000/v1` | |
+
+**Security note:** entries in `SSRF_ALLOWED_HOSTS` bypass the private-IP protection for those hosts only. List only servers you control, prefer `host:port` over a bare host, and keep the list empty on public deployments that do not use a local model.
+
+Driver behaviour: the API key is optional (a `Bearer` header is still sent, which local servers ignore), streaming works over SSE, and images are forwarded as data URLs when the model supports vision. PDF files are not forwarded through the OpenAI-compatible driver, and token counts are estimated when the server does not return `usage`.
 
 ---
 

@@ -23,12 +23,17 @@ use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
 use App\Services\Security\CryptoService;
 use App\Services\Security\RateLimiter;
+use App\Services\Security\SsrfGuard;
 
 $rootDir = dirname(__DIR__);
 require_once $rootDir . '/vendor/autoload.php';
 
 Env::load($rootDir . '/.env');
 $config = require $rootDir . '/config/app.php';
+
+// Explicit allowlist for private/local AI endpoints (Ollama, LM Studio, vLLM, ...).
+// Empty by default: private and loopback addresses stay blocked.
+SsrfGuard::setAllowedHosts($config['ssrf_allowed_hosts'] ?? []);
 
 if (empty($config['debug'])) {
     ini_set('display_errors', '0');

@@ -1263,6 +1263,7 @@
                 <div class="col-12">
                     <label class="ec-label">${R.escapeHtml(t('api_endpoint', 'API Endpoint'))}</label>
                     <input type="url" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_endpoint" value="${R.escapeHtml(p.api_endpoint || '')}" placeholder="https://api.example.com/v1/chat/completions">
+                    <div class="form-text small text-secondary">${R.escapeHtml(t('local_endpoint_hint', 'Private/local endpoints must be allowlisted in SSRF_ALLOWED_HOSTS.'))}</div>
                 </div>
                 <div class="col-md-6">
                     <label class="ec-label">${R.escapeHtml(t('api_key', 'API Key'))}</label>
