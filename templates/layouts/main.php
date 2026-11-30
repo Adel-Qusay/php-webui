@@ -77,6 +77,11 @@ $faviconSrc = !empty($branding['has_favicon'])
                             <span id="guestQuotaText"><?= $esc(str_replace('{n}', (string) ($guestQuota['remaining'] ?? 0), (string) $i18n['messages_left'])) ?></span>
                         </span>
                         <a class="btn btn-sm ec-btn-accent" id="guestSignInBtn" href="<?= $esc($loginUrl) ?>"><?= $esc($i18n['sign_in']) ?></a>
+                        <select id="guestLangSelect" class="form-select form-select-sm ec-select-compact ec-guest-lang" aria-label="<?= $esc($i18n['language']) ?>">
+                            <option value="en" <?= $lang === 'en' ? 'selected' : '' ?>>English</option>
+                            <option value="ar" <?= $lang === 'ar' ? 'selected' : '' ?>>العربية</option>
+                            <option value="fr" <?= $lang === 'fr' ? 'selected' : '' ?>>Français</option>
+                        </select>						
                     <?php else: ?>
                     <button type="button" class="ec-private-btn" id="privateToggleBtn" aria-pressed="false">
                         <svg class="ec-ghost-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

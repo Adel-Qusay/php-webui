@@ -130,6 +130,7 @@
         adminGuestMode: document.getElementById('adminGuestMode'),
         guestQuotaBadge: document.getElementById('guestQuotaBadge'),
         guestQuotaText: document.getElementById('guestQuotaText'),
+        guestLangSelect: document.getElementById('guestLangSelect'),
         adminExternalApiEnabled: document.getElementById('adminExternalApiEnabled'),
         adminExternalApiEndpoint: document.getElementById('adminExternalApiEndpoint'),
         adminApiKeyPrefix: document.getElementById('adminApiKeyPrefix'),
@@ -327,7 +328,9 @@
         const rem = Math.max(0, Number(remaining) || 0);
         state.guestQuota = Object.assign({}, state.guestQuota || {}, { remaining: rem });
         if (el.guestQuotaText) {
-            el.guestQuotaText.textContent = t('messages_left', '{n} messages left today').replace('{n}', String(rem));
+            const label = t('messages_left', '{n} messages left today').replace('{n}', String(rem));
+            el.guestQuotaText.textContent = label;
+            if (el.guestQuotaBadge) el.guestQuotaBadge.title = label;
         }
         el.guestQuotaBadge?.classList.toggle('ec-guest-quota-empty', rem <= 0);
     }
@@ -1514,6 +1517,19 @@
         el.sidebarCollapseBtn?.addEventListener('click', toggleSidebar);
         el.topbarSidebarBtn?.addEventListener('click', toggleSidebar);
         el.sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+        el.guestLangSelect?.addEventListener('change', async () => {
+            const language = el.guestLangSelect.value;
+            try {
+                await apiFetch('/api/auth/locale', {
+                    method: 'POST',
+                    body: JSON.stringify({ language }),
+                });
+            } catch {
+                // Non-fatal: reload anyway so the UI follows the stored language.
+            }
+            window.location.reload();
+        });
 
         const openSearch = () => {
             if (isMobile() && !el.sidebar?.classList.contains('is-mobile-open')) {

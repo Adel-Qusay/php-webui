@@ -1051,6 +1051,21 @@ body {
 .ec-guest-quota-empty {
     color: var(--ec-danger, #f87171);
 }
+.ec-guest-lang {
+    width: auto;
+    min-width: 112px;
+    max-width: 140px;
+}
+@media (max-width: 575.98px) {
+    .ec-guest-lang {
+        min-width: 84px;
+        max-width: 96px;
+        font-size: 0.8rem;
+    }
+    #guestQuotaText {
+        display: none;
+    }
+}
 @media (max-width: 575.98px) {
     .ec-preview-overlay {
         padding: 10px;
