@@ -28,6 +28,10 @@ phpstan.neon.local
 /storage/uploads/*
 !/storage/uploads/.gitkeep
 
+# Knowledge base documents (keep folder structure, not content)
+/storage/knowledge/*
+!/storage/knowledge/.gitkeep
+
 # OS junk
 .DS_Store
 Thumbs.db

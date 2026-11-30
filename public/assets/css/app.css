@@ -1056,6 +1056,91 @@ body {
     min-width: 112px;
     max-width: 140px;
 }
+
+/* Knowledge base (RAG) */
+.ec-rag-wrap {
+    position: relative;
+    display: inline-flex;
+}
+.ec-rag-count {
+    position: absolute;
+    top: -3px;
+    inset-inline-end: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--ec-accent);
+    color: #ffffff;
+    font-size: 0.6rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ec-rag-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.86rem;
+}
+.ec-rag-option:hover {
+    background-color: var(--ec-bg-active);
+}
+.ec-rag-option input {
+    margin: 0;
+    flex-shrink: 0;
+}
+.ec-rag-empty {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    color: var(--ec-text-secondary);
+}
+.ec-msg-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.ec-source-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 280px;
+    padding: 3px 9px;
+    border: 1px solid var(--ec-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ec-text-secondary);
+    font-size: 0.72rem;
+    text-decoration: none;
+}
+.ec-source-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ec-source-chip:hover {
+    border-color: var(--ec-accent);
+    color: var(--ec-accent);
+}
+.ec-kb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+.ec-kb-item:hover,
+.ec-kb-item.is-active {
+    background-color: var(--ec-bg-active);
+}
 @media (max-width: 575.98px) {
     .ec-guest-lang {
         min-width: 84px;

@@ -26,6 +26,7 @@ PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build st
 - [Quick Start](#quick-start)
 - [First-Run Setup](#first-run-setup)
 - [Guest Access](#guest-access)
+- [Knowledge Base (RAG)](#knowledge-base-rag)
 - [Configuration](#configuration)
 - [Production Deployment](#production-deployment)
 - [External REST API](#external-rest-api)
@@ -85,6 +86,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Real-time streaming** responses over Server-Sent Events (SSE) with stop, regenerate, and edit-message actions.
 - **Rich rendering**: Markdown, nested BBCode, pipe tables, task lists, and syntax-highlighted code blocks with one-click copy.
 - **Sandboxed HTML preview**: render `html`, `svg`, and `xml` code blocks inside an isolated iframe (no scripts, no same-origin access).
+- **Knowledge base (RAG)**: hybrid keyword + semantic retrieval over your own documents, with clickable sources and page numbers.
 - **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
 - **Searchable history** with rename, delete, and export to Markdown or JSON.
@@ -108,6 +110,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Maintenance mode with a custom message.
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
+- Knowledge bases: shared (admin-managed) and personal, with DeepSeek OCR for PDFs/images and Gemini embeddings for semantic search.
 - External REST API toggle with a rotatable bearer token.
 
 ### Security
@@ -219,6 +222,38 @@ Behaviour:
 
 ---
 
+## Knowledge Base (RAG)
+
+PHP WebUI can answer from your own documents instead of relying only on the model's training data.
+
+### How it works
+
+1. Upload PDF, Word/PowerPoint, image, or text files to a knowledge base.
+2. PDFs, Office files, and images are sent to **DeepSeek OCR** (page by page); plain text is read directly.
+3. Documents are split into overlapping chunks and embedded with **Google Gemini** (`gemini-embedding-001`).
+4. On each question, chunks are retrieved with hybrid search (SQLite FTS5 + cosine similarity, merged with reciprocal rank fusion) and injected into the model context.
+5. Answers show their sources (document + page) under the reply.
+
+### Setup
+
+1. **Embeddings** — add a Google Gemini provider in *Settings → AI Providers* with an API key, then select it under *Knowledge → Knowledge settings → Embedding provider*.
+2. **OCR** — add a DeepSeek provider (`https://api.deepseek.com`) with an API key and select it as the OCR provider. OCR is only needed for PDFs, Office files, and images.
+3. Open **Knowledge** in the sidebar, create a base (admins can mark it shared), upload documents, and wait for the status to become **Ready**.
+4. Select one or more bases from the book icon in the composer before sending a message.
+
+### Cost and limits
+
+- DeepSeek OCR is billed at **$0.225 per 1,000 pages**; text files are free.
+- Gemini embeddings cost a fraction of a cent per document (the free tier may cover it).
+- Default limits: 200 pages per document, 25 MB per file, 6 retrieved chunks, and 3,000 context tokens — all configurable in *Knowledge settings*.
+- Indexing runs synchronously. For large PDFs, raise `fastcgi_read_timeout` / `proxy_read_timeout` (Nginx) or `Timeout` (Apache) to at least 300 seconds, and allow 25 MB uploads (`upload_max_filesize`, `post_max_size`).
+
+> Documents are sent to DeepSeek (OCR) and their text to Google (embeddings). If that is not acceptable, keep the knowledge base disabled; local OCR/embeddings are not bundled.
+
+> Retrieved text is treated as untrusted data and wrapped in delimiters, but prompt injection can never be fully eliminated. Only index documents you trust.
+
+---
+
 ## Configuration
 
 All settings live in `.env`:
@@ -234,6 +269,10 @@ All settings live in `.env`:
 | `GUEST_CHAT_ENABLED` | `false` | Environment fallback for guest access; the admin panel toggle wins. |
 | `GUEST_DAILY_MESSAGES` | `10` | Default daily message limit for guests. |
 | `GUEST_MODE_KEY` | `fast` | Mode used for guest chats (provider/model mapping). |
+| `RAG_ENABLED` | `true` | Environment fallback for the knowledge base; the admin toggle wins. |
+| `RAG_TOP_K` | `6` | Chunks retrieved per question. |
+| `RAG_MAX_CONTEXT_TOKENS` | `3000` | Token budget for injected knowledge. |
+| `RAG_MAX_PAGES` | `200` | Maximum pages per indexed document. |
 | `DB_PATH` | `storage/database/php-webui.sqlite` | SQLite file path (relative to the project root or absolute). |
 | `MAX_UPLOAD_BYTES` | `5242880` | Maximum upload size (5 MB). |
 | `RATE_LIMIT_CHAT_PER_MIN` | `30` | Chat requests allowed per minute per IP. |
@@ -365,7 +404,8 @@ php-webui/
 │   ├── Models/             User, Conversation, Message, Provider, Settings, AppSettings, Attachment
 │   ├── Services/
 │   │   ├── AI/             ProviderManager + OpenAI/Gemini/Claude adapters
-│   │   ├── Security/       Session, Crypto, RateLimiter, SsrfGuard, InputValidator
+│   │   ├── Security/       Session, Crypto, RateLimiter, SsrfGuard, GuestQuota, InputValidator
+│   │   ├── Rag/            DeepSeek OCR, Gemini embeddings, chunking, hybrid retrieval
 │   │   └── ContentRenderer/Server-side Markdown/BBCode renderer
 │   ├── Middleware/         AuthMiddleware (session, CSRF, roles, rate limits)
 │   └── Helpers/            Database, Env, Response, Logger, I18n
@@ -374,7 +414,7 @@ php-webui/
 ├── public/                 Document root (index.php, assets/)
 ├── routes/web.php          Route definitions
 ├── templates/              PHP templates (layout, auth, settings, components)
-├── storage/                SQLite DB, uploads, logs, app.key (not public)
+├── storage/                SQLite DB, uploads, knowledge docs, logs, app.key (not public)
 ├── docs/screenshots/       Place screenshots for the README here
 ├── router.php              Router for PHP's built-in development server
 ├── nginx.conf.example

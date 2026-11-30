@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\ChatController;
+use App\Controllers\KnowledgeController;
 use App\Controllers\SettingsController;
 use App\Controllers\UploadController;
 use App\Helpers\Database;
@@ -15,12 +16,16 @@ use App\Middleware\AuthMiddleware;
 use App\Models\AppSettingsModel;
 use App\Models\AttachmentModel;
 use App\Models\ConversationModel;
+use App\Models\KnowledgeModel;
 use App\Models\MessageModel;
 use App\Models\ProviderModel;
 use App\Models\SettingsModel;
 use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
+use App\Services\Rag\EmbeddingService;
+use App\Services\Rag\KnowledgeService;
+use App\Services\Rag\OcrService;
 use App\Services\Security\CryptoService;
 use App\Services\Security\GuestQuota;
 use App\Services\Security\RateLimiter;
@@ -82,6 +87,7 @@ $settingsModel = new SettingsModel($pdo);
 $appSettingsModel = new AppSettingsModel($pdo);
 $conversationModel = new ConversationModel($pdo);
 $messageModel = new MessageModel($pdo);
+$knowledgeModel = new KnowledgeModel($pdo);
 $providerModel = new ProviderModel($pdo, $crypto);
 $attachmentModel = new AttachmentModel($pdo);
 $rateLimiter = new RateLimiter($pdo);
@@ -89,6 +95,17 @@ $guestQuota = new GuestQuota($pdo);
 
 $providerManager = new ProviderManager($providerModel, $appSettingsModel);
 $renderer = new ContentRenderer();
+$ocrService = new OcrService($providerModel, $appSettingsModel);
+$embeddingService = new EmbeddingService($providerModel, $appSettingsModel);
+$knowledgeService = new KnowledgeService(
+    $knowledgeModel,
+    $providerModel,
+    $appSettingsModel,
+    $ocrService,
+    $embeddingService,
+    $logger,
+    $config
+);
 $authMiddleware = new AuthMiddleware($userModel, $rateLimiter, $config);
 
 $chatController = new ChatController(
@@ -103,6 +120,7 @@ $chatController = new ChatController(
     $providerManager,
     $renderer,
     $guestQuota,
+    $knowledgeService,
     $logger,
     $config
 );
@@ -118,9 +136,10 @@ $settingsController = new SettingsController(
     $pdo
 );
 $uploadController = new UploadController($authMiddleware, $attachmentModel, $conversationModel, $config);
+$knowledgeController = new KnowledgeController($authMiddleware, $knowledgeModel, $knowledgeService, $logger, $config);
 $apiController = new ApiController($appSettingsModel, $providerManager, $authMiddleware, $logger, $config);
 
 $registerRoutes = require $rootDir . '/routes/web.php';
-$registerRoutes($chatController, $authController, $settingsController, $uploadController, $apiController);
+$registerRoutes($chatController, $authController, $settingsController, $uploadController, $apiController, $knowledgeController);
 
 Flight::start();

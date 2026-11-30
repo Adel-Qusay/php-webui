@@ -31,6 +31,11 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
             <i class="bi bi-collection"></i>
             <span data-i18n="library"><?= $esc($i18n['library']) ?></span>
         </button>
+
+        <button type="button" class="ec-nav-item" id="knowledgeBtn">
+            <i class="bi bi-journal-bookmark"></i>
+            <span data-i18n="knowledge"><?= $esc($i18n['knowledge']) ?></span>
+        </button>
     </div>
 
     <div class="ec-sidebar-section-label" data-i18n="chats"><?= $esc($i18n['chats']) ?></div>

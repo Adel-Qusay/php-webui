@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\ChatController;
+use App\Controllers\KnowledgeController;
 use App\Controllers\SettingsController;
 use App\Controllers\UploadController;
 use App\Helpers\Response;
@@ -14,7 +15,8 @@ return static function (
     AuthController $authController,
     SettingsController $settingsController,
     UploadController $uploadController,
-    ApiController $apiController
+    ApiController $apiController,
+    KnowledgeController $knowledgeController
 ): void {
     // Pages
     Flight::route('GET /', [$chatController, 'index']);
@@ -62,6 +64,29 @@ return static function (
     Flight::route('DELETE /api/uploads/@id:[0-9]+', static function (string $id) use ($uploadController): void {
         $uploadController->delete((int) $id);
     });
+
+    // Knowledge base (RAG)
+    Flight::route('GET /api/knowledge', [$knowledgeController, 'list']);
+    Flight::route('POST /api/knowledge/bases', [$knowledgeController, 'createBase']);
+    Flight::route('PUT /api/knowledge/bases/@id:[0-9]+', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->updateBase((int) $id);
+    });
+    Flight::route('DELETE /api/knowledge/bases/@id:[0-9]+', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->deleteBase((int) $id);
+    });
+    Flight::route('POST /api/knowledge/documents', [$knowledgeController, 'uploadDocument']);
+    Flight::route('POST /api/knowledge/documents/@id:[0-9]+/index', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->indexDocument((int) $id);
+    });
+    Flight::route('DELETE /api/knowledge/documents/@id:[0-9]+', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->deleteDocument((int) $id);
+    });
+    Flight::route('GET /api/knowledge/documents/@id:[0-9]+/file', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->downloadDocument((int) $id);
+    });
+    Flight::route('POST /api/knowledge/search', [$knowledgeController, 'search']);
+    Flight::route('GET /api/knowledge/settings', [$knowledgeController, 'getSettings']);
+    Flight::route('PUT /api/knowledge/settings', [$knowledgeController, 'saveSettings']);
 
     // Branding, Stats & External Model API
     Flight::route('GET /api/branding/logo', [$settingsController, 'getLogo']);

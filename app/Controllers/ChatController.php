@@ -17,6 +17,7 @@ use App\Models\SettingsModel;
 use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
+use App\Services\Rag\KnowledgeService;
 use App\Services\Security\GuestQuota;
 use App\Services\Security\InputValidator;
 use App\Services\Security\SessionService;
@@ -35,6 +36,7 @@ final class ChatController
         private ProviderManager $providerManager,
         private ContentRenderer $renderer,
         private GuestQuota $guestQuota,
+        private KnowledgeService $knowledgeService,
         private Logger $logger,
         private array $config
     ) {
@@ -233,13 +235,28 @@ final class ChatController
         }
 
         $messages = $this->messageModel->listByConversation($id, (int) $user['id']);
+        $assistantIds = [];
         foreach ($messages as &$m) {
             $m['attachments'] = json_decode((string) $m['attachments_json'], true) ?: [];
             unset($m['attachments_json']);
             if ($m['role'] === 'assistant') {
                 $m['rendered_html'] = $this->renderer->render((string) $m['content']);
+                $assistantIds[] = (int) $m['id'];
             }
         }
+        unset($m);
+
+        if ($assistantIds !== []) {
+            $grouped = $this->knowledgeService->sourcesForMessages($assistantIds);
+            foreach ($messages as &$m) {
+                if (isset($grouped[(int) $m['id']])) {
+                    $m['sources'] = $grouped[(int) $m['id']];
+                }
+            }
+            unset($m);
+        }
+
+        $conv['kb_ids'] = $this->knowledgeService->conversationKbIds($id);
 
         Response::json(['ok' => true, 'conversation' => $conv, 'messages' => $messages]);
     }
@@ -377,6 +394,9 @@ final class ChatController
 
         $this->messageModel->updateAndTruncateAfter($messageId, $convId, $newContent);
 
+        $kbIds = $this->knowledgeService->conversationKbIds($convId);
+        $rag = $this->knowledgeService->retrieve($kbIds, $newContent);
+
         $modeKey = isset($body['mode_key']) && in_array($body['mode_key'], $this->config['modes'], true)
             ? (string) $body['mode_key']
             : (string) $conv['mode_key'];
@@ -387,7 +407,7 @@ final class ChatController
             ? InputValidator::cleanString($body['model_name'], 120, true, 'model')
             : (string) $conv['model_name'];
 
-        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, $messageId);
+        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, $messageId, $rag['context'], $rag['sources']);
     }
 
     /**
@@ -417,6 +437,16 @@ final class ChatController
             $this->messageModel->deleteFromMessage((int) $last['id'], $conversationId);
         }
 
+        $query = '';
+        foreach (array_reverse($messages) as $m) {
+            if (($m['role'] ?? '') === 'user') {
+                $query = (string) $m['content'];
+                break;
+            }
+        }
+        $kbIds = $this->knowledgeService->conversationKbIds($conversationId);
+        $rag = $this->knowledgeService->retrieve($kbIds, $query);
+
         $body = $this->readJsonBody();
         $modeKey = isset($body['mode_key']) && in_array($body['mode_key'], $this->config['modes'], true)
             ? (string) $body['mode_key']
@@ -428,7 +458,7 @@ final class ChatController
             ? InputValidator::cleanString($body['model_name'], 120, true, 'model')
             : (string) $conv['model_name'];
 
-        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, null);
+        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, null, $rag['context'], $rag['sources']);
     }
 
     /**
@@ -492,6 +522,19 @@ final class ChatController
             $convId = (int) $conv['id'];
         }
 
+        // Knowledge base selection (optional)
+        if (array_key_exists('kb_ids', $body)) {
+            $kbIds = $this->knowledgeService->filterAccessibleIds(
+                is_array($body['kb_ids']) ? $body['kb_ids'] : [],
+                $userId,
+                ($user['role'] ?? '') === 'admin'
+            );
+            $this->knowledgeService->setConversationKbs($convId, $kbIds);
+        } else {
+            $kbIds = $this->knowledgeService->conversationKbIds($convId);
+        }
+        $rag = $this->knowledgeService->retrieve($kbIds, $content);
+
         // Validate owned attachment IDs
         $attachmentIds = is_array($body['attachment_ids'] ?? null) ? $body['attachment_ids'] : [];
         $attachments = $this->attachmentModel->findManyOwned($attachmentIds, $userId);
@@ -512,7 +555,7 @@ final class ChatController
             $modeKey
         );
 
-        $this->streamAssistantForConversation($userId, $conv, $modeKey, $providerId, $modelName, (int) $userMsg['id']);
+        $this->streamAssistantForConversation($userId, $conv, $modeKey, $providerId, $modelName, (int) $userMsg['id'], $rag['context'], $rag['sources']);
     }
 
     private function streamAssistantForConversation(
@@ -521,7 +564,9 @@ final class ChatController
         string $modeKey,
         ?int $providerId,
         string $modelName,
-        ?int $userMessageId
+        ?int $userMessageId,
+        string $ragContext = '',
+        array $ragSources = []
     ): void {
         $convId = (int) $conv['id'];
 
@@ -584,7 +629,8 @@ final class ChatController
                 $contextMessages,
                 function (string $chunk): void {
                     $this->emitSse('chunk', ['text' => $chunk]);
-                }
+                },
+                $ragContext
             );
             $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
             $tokensUsed = (int) ($result['tokens_used'] ?? 0);
@@ -604,6 +650,10 @@ final class ChatController
             );
             $this->conversationModel->touchOwned($convId, $userId);
 
+            if ($ragSources !== [] && (int) $savedMsg['id'] > 0) {
+                $this->knowledgeService->storeSources((int) $savedMsg['id'], $ragSources);
+            }
+
             $this->emitSse('done', [
                 'conversation_id' => $convId,
                 'message' => [
@@ -617,6 +667,7 @@ final class ChatController
                     'duration_ms' => (int) ($savedMsg['duration_ms'] ?? $durationMs),
                     'tokens_per_sec' => $tokensPerSec,
                     'created_at' => $savedMsg['created_at'],
+                    'sources' => $ragSources,
                 ],
             ]);
         } catch (\Throwable $e) {

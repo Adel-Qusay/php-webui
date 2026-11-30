@@ -35,6 +35,15 @@ $activeMode = (string) ($settings['active_mode'] ?? 'fast');
                     <span><?= $esc(ucfirst($activeMode)) ?></span>
                 </span>
             <?php else: ?>
+            <div class="ec-rag-wrap" id="ragWrap">
+                <button type="button" class="ec-icon-btn" id="ragToggleBtn" title="<?= $esc($i18n['use_knowledge']) ?>" aria-label="<?= $esc($i18n['use_knowledge']) ?>" aria-expanded="false">
+                    <i class="bi bi-journal-bookmark"></i>
+                    <span class="ec-rag-count d-none" id="ragCount">0</span>
+                </button>
+                <div class="ec-mode-menu d-none" id="ragMenu" role="menu">
+                    <div id="ragOptionsList"></div>
+                </div>
+            </div>
             <div class="ec-mode-dropdown-wrap">
                 <button type="button" class="ec-mode-trigger" id="modeTriggerBtn" aria-expanded="false">
                     <span id="activeModeLabel"><?= $esc(ucfirst($activeMode)) ?></span>

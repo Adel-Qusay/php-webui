@@ -67,10 +67,10 @@ $faviconSrc = !empty($branding['has_favicon'])
                 </div>
 
                 <div class="ec-topbar-end">
-                    <span class="ec-top-status" id="activeModelBadge">
+                    <!-- <span class="ec-top-status" id="activeModelBadge">
                         <i class="bi bi-stars"></i>
                         <span id="activeModelBadgeText"><?= $esc($appName) ?></span>
-                    </span>
+                    </span> -->
                     <?php if (!empty($isGuest)): ?>
                         <span class="ec-top-status" id="guestQuotaBadge" data-limit="<?= (int) ($guestQuota['limit'] ?? 0) ?>">
                             <i class="bi bi-hourglass-split"></i>
@@ -151,6 +151,7 @@ $faviconSrc = !empty($branding['has_favicon'])
 
     <?php if (empty($isGuest)): ?>
         <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'settings' . DIRECTORY_SEPARATOR . 'modal.php'; ?>
+        <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'knowledge.php'; ?>
     <?php endif; ?>
 
     <script id="app-bootstrap" type="application/json"><?= json_encode($bootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>

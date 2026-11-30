@@ -1,0 +1,372 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use PDO;
+
+final class KnowledgeModel
+{
+    public function __construct(private PDO $pdo)
+    {
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listBases(int $userId, bool $isAdmin): array
+    {
+        $sql = 'SELECT kb.*, u.name AS owner_name,
+                       (SELECT COUNT(*) FROM kb_documents d WHERE d.kb_id = kb.id) AS documents_count
+                FROM knowledge_bases kb
+                LEFT JOIN users u ON u.id = kb.user_id
+                WHERE kb.user_id = :u OR kb.is_shared = 1
+                ORDER BY kb.is_shared DESC, kb.name COLLATE NOCASE';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':u' => $userId]);
+
+        return $stmt->fetchAll();
+    }
+
+    public function findBase(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT kb.*, u.name AS owner_name FROM knowledge_bases kb LEFT JOIN users u ON u.id = kb.user_id WHERE kb.id = :id');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function createBase(int $userId, string $name, bool $isShared): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO knowledge_bases (user_id, name, is_shared) VALUES (:u, :n, :s)'
+        );
+        $stmt->execute([':u' => $userId, ':n' => $name, ':s' => $isShared ? 1 : 0]);
+
+        $row = $this->findBase((int) $this->pdo->lastInsertId());
+        return $row ?? [];
+    }
+
+    public function renameBase(int $id, string $name): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE knowledge_bases SET name = :n WHERE id = :id');
+        $stmt->execute([':n' => $name, ':id' => $id]);
+    }
+
+    public function deleteBase(int $id): void
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM knowledge_bases WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listDocuments(int $kbId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, kb_id, original_name, mime_type, size_bytes, pages, status, ocr_purpose,
+                    chunks_count, error, created_at, indexed_at
+             FROM kb_documents WHERE kb_id = :kb ORDER BY created_at DESC, id DESC'
+        );
+        $stmt->execute([':kb' => $kbId]);
+
+        return $stmt->fetchAll();
+    }
+
+    public function findDocument(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM kb_documents WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function createDocument(
+        int $kbId,
+        int $userId,
+        string $originalName,
+        string $storedName,
+        string $mimeType,
+        int $sizeBytes,
+        string $ocrPurpose
+    ): array {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO kb_documents (kb_id, user_id, original_name, stored_name, mime_type, size_bytes, ocr_purpose, status)
+             VALUES (:kb, :u, :on, :sn, :m, :s, :p, :st)'
+        );
+        $stmt->execute([
+            ':kb' => $kbId,
+            ':u' => $userId,
+            ':on' => $originalName,
+            ':sn' => $storedName,
+            ':m' => $mimeType,
+            ':s' => $sizeBytes,
+            ':p' => $ocrPurpose,
+            ':st' => 'pending',
+        ]);
+
+        return $this->findDocument((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    public function updateDocument(int $id, array $fields): void
+    {
+        if ($fields === []) {
+            return;
+        }
+
+        $sets = [];
+        $params = [':id' => $id];
+        foreach ($fields as $key => $value) {
+            $sets[] = "{$key} = :{$key}";
+            $params[':' . $key] = $value;
+        }
+
+        $stmt = $this->pdo->prepare('UPDATE kb_documents SET ' . implode(', ', $sets) . ' WHERE id = :id');
+        $stmt->execute($params);
+    }
+
+    public function deleteDocument(int $id): void
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM kb_documents WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    public function deleteDocumentChunks(int $documentId): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM kb_chunks WHERE document_id = :d');
+        $stmt->execute([':d' => $documentId]);
+
+        return true;
+    }
+
+    /**
+     * @param array<int, array{page:int, content:string, tokens:int}> $chunks
+     * @param array<int, array<int, float>>|null $embeddings
+     */
+    public function insertChunks(
+        int $documentId,
+        int $kbId,
+        array $chunks,
+        ?array $embeddings,
+        string $embeddingModel,
+        int $embeddingDim
+    ): int {
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO kb_chunks (document_id, kb_id, page, chunk_index, content, tokens, embedding, embedding_model, embedding_dim)
+                 VALUES (:d, :k, :p, :i, :c, :t, :e, :m, :dim)'
+            );
+
+            $count = 0;
+            foreach ($chunks as $index => $chunk) {
+                $vector = $embeddings[$index] ?? null;
+                $blob = null;
+                if (is_array($vector) && $vector !== []) {
+                    $blob = pack('g*', ...array_map('floatval', $vector));
+                }
+
+                $stmt->bindValue(':d', $documentId, PDO::PARAM_INT);
+                $stmt->bindValue(':k', $kbId, PDO::PARAM_INT);
+                $stmt->bindValue(':p', (int) $chunk['page'], PDO::PARAM_INT);
+                $stmt->bindValue(':i', (int) $index, PDO::PARAM_INT);
+                $stmt->bindValue(':c', (string) $chunk['content'], PDO::PARAM_STR);
+                $stmt->bindValue(':t', (int) $chunk['tokens'], PDO::PARAM_INT);
+                if ($blob === null) {
+                    $stmt->bindValue(':e', null, PDO::PARAM_NULL);
+                } else {
+                    $stmt->bindValue(':e', $blob, PDO::PARAM_LOB);
+                }
+                $stmt->bindValue(':m', $embeddingModel, PDO::PARAM_STR);
+                $stmt->bindValue(':dim', $embeddingDim, PDO::PARAM_INT);
+                $stmt->execute();
+                $count++;
+            }
+
+            $this->pdo->commit();
+            return $count;
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<int, int> $kbIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchFts(array $kbIds, string $matchQuery, int $limit = 200): array
+    {
+        if ($kbIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($kbIds), '?'));
+        $sql = "SELECT c.id, c.kb_id, c.document_id, c.page, c.content, d.original_name,
+                       bm25(kb_fts) AS rank
+                FROM kb_fts
+                JOIN kb_chunks c ON c.id = kb_fts.rowid
+                JOIN kb_documents d ON d.id = c.document_id
+                WHERE kb_fts MATCH ? AND c.kb_id IN ({$placeholders})
+                ORDER BY rank ASC
+                LIMIT " . max(1, min(500, $limit));
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(array_merge([$matchQuery], $kbIds));
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @param array<int, int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function chunksWithEmbeddingsByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT c.id, c.kb_id, c.document_id, c.page, c.content, c.embedding, c.embedding_dim, d.original_name
+             FROM kb_chunks c JOIN kb_documents d ON d.id = c.document_id
+             WHERE c.id IN ({$placeholders}) AND c.embedding IS NOT NULL"
+        );
+        $stmt->execute($ids);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @param array<int, int> $kbIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function allChunksWithEmbeddings(array $kbIds, int $limit = 20000): array
+    {
+        if ($kbIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($kbIds), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT c.id, c.kb_id, c.document_id, c.page, c.content, c.embedding, c.embedding_dim, d.original_name
+             FROM kb_chunks c JOIN kb_documents d ON d.id = c.document_id
+             WHERE c.embedding IS NOT NULL AND c.kb_id IN ({$placeholders})
+             ORDER BY c.id DESC
+             LIMIT " . max(1, min(50000, $limit))
+        );
+        $stmt->execute($kbIds);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function conversationKbIds(int $conversationId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT kb_id FROM conversation_kb WHERE conversation_id = :c');
+        $stmt->execute([':c' => $conversationId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * @param array<int, int> $kbIds
+     */
+    public function setConversationKbs(int $conversationId, array $kbIds): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $del = $this->pdo->prepare('DELETE FROM conversation_kb WHERE conversation_id = :c');
+            $del->execute([':c' => $conversationId]);
+
+            $ins = $this->pdo->prepare('INSERT OR IGNORE INTO conversation_kb (conversation_id, kb_id) VALUES (:c, :k)');
+            foreach (array_unique($kbIds) as $kbId) {
+                $ins->execute([':c' => $conversationId, ':k' => (int) $kbId]);
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<int, array{chunk_id:int, score:float}> $sources
+     */
+    public function storeSources(int $messageId, array $sources): void
+    {
+        if ($sources === []) {
+            return;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $del = $this->pdo->prepare('DELETE FROM message_sources WHERE message_id = :m');
+            $del->execute([':m' => $messageId]);
+
+            $ins = $this->pdo->prepare('INSERT INTO message_sources (message_id, chunk_id, score) VALUES (:m, :c, :s)');
+            foreach ($sources as $source) {
+                $ins->execute([
+                    ':m' => $messageId,
+                    ':c' => (int) $source['chunk_id'],
+                    ':s' => (float) $source['score'],
+                ]);
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<int, int> $messageIds
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    public function sourcesForMessages(array $messageIds): array
+    {
+        if ($messageIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT s.message_id, s.chunk_id, s.score, c.page, c.document_id, d.original_name
+             FROM message_sources s
+             JOIN kb_chunks c ON c.id = s.chunk_id
+             JOIN kb_documents d ON d.id = c.document_id
+             WHERE s.message_id IN ({$placeholders})
+             ORDER BY s.message_id ASC, s.score DESC"
+        );
+        $stmt->execute($messageIds);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $grouped[(int) $row['message_id']][] = [
+                'chunk_id' => (int) $row['chunk_id'],
+                'document_id' => (int) $row['document_id'],
+                'name' => (string) $row['original_name'],
+                'page' => (int) $row['page'],
+                'score' => (float) $row['score'],
+            ];
+        }
+
+        return $grouped;
+    }
+}

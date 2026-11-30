@@ -103,7 +103,7 @@ final class ProviderManager
      * @param array<int, array{role: string, content: string}> $messages
      * @return array{content: string, tokens_used: int, model: string}
      */
-    public function send(string $modeKey, ?int $providerId, ?string $modelName, array $messages): array
+    public function send(string $modeKey, ?int $providerId, ?string $modelName, array $messages, string $systemContext = ''): array
     {
         $ctx = $this->resolveExecutionContext($modeKey, $providerId, $modelName);
         $adapter = $this->getAdapter((string) $ctx['provider']['driver']);
@@ -111,7 +111,7 @@ final class ProviderManager
         return $adapter->sendMessage($ctx['provider'], $messages, [
             'model' => $ctx['model'],
             'temperature' => $ctx['temperature'],
-            'system_prompt' => $ctx['system_prompt'],
+            'system_prompt' => $this->withSystemContext((string) $ctx['system_prompt'], $systemContext),
             'timeout' => (int) ($ctx['provider']['timeout_seconds'] ?? 60),
         ]);
     }
@@ -121,7 +121,7 @@ final class ProviderManager
      * @param callable(string): void $onChunk
      * @return array{content: string, tokens_used: int, model: string, provider_id: int}
      */
-    public function stream(string $modeKey, ?int $providerId, ?string $modelName, array $messages, callable $onChunk): array
+    public function stream(string $modeKey, ?int $providerId, ?string $modelName, array $messages, callable $onChunk, string $systemContext = ''): array
     {
         $ctx = $this->resolveExecutionContext($modeKey, $providerId, $modelName);
         $adapter = $this->getAdapter((string) $ctx['provider']['driver']);
@@ -129,7 +129,7 @@ final class ProviderManager
         $result = $adapter->streamMessage($ctx['provider'], $messages, [
             'model' => $ctx['model'],
             'temperature' => $ctx['temperature'],
-            'system_prompt' => $ctx['system_prompt'],
+            'system_prompt' => $this->withSystemContext((string) $ctx['system_prompt'], $systemContext),
             'timeout' => (int) ($ctx['provider']['timeout_seconds'] ?? 60),
         ], $onChunk);
 
@@ -151,5 +151,17 @@ final class ProviderManager
         }
         $adapter = $this->getAdapter((string) $provider['driver']);
         return $adapter->testConnection($provider);
+    }
+
+    private function withSystemContext(string $systemPrompt, string $systemContext): string
+    {
+        $systemContext = trim($systemContext);
+        if ($systemContext === '') {
+            return $systemPrompt;
+        }
+
+        $systemPrompt = trim($systemPrompt);
+
+        return $systemPrompt === '' ? $systemContext : $systemPrompt . "\n\n" . $systemContext;
     }
 }

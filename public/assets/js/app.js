@@ -47,6 +47,8 @@
         guest: Boolean(boot.guest),
         guestQuota: boot.guestQuota || null,
         loginUrl: boot.loginUrl || '',
+        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false },
+        selectedKbIds: [],
     };
 
     if (state.guest) {
@@ -140,6 +142,35 @@
         savePlatformBtn: document.getElementById('savePlatformBtn'),
         libraryModalEl: document.getElementById('libraryModal'),
         libraryListBody: document.getElementById('libraryListBody'),
+        knowledgeBtn: document.getElementById('knowledgeBtn'),
+        knowledgeModalEl: document.getElementById('knowledgeModal'),
+        kbList: document.getElementById('kbList'),
+        kbDocsList: document.getElementById('kbDocsList'),
+        kbTitle: document.getElementById('kbTitle'),
+        kbNewBtn: document.getElementById('kbNewBtn'),
+        kbCreateForm: document.getElementById('kbCreateForm'),
+        kbNameInput: document.getElementById('kbNameInput'),
+        kbSharedInput: document.getElementById('kbSharedInput'),
+        kbCancelBtn: document.getElementById('kbCancelBtn'),
+        kbUploadBtn: document.getElementById('kbUploadBtn'),
+        kbFileInput: document.getElementById('kbFileInput'),
+        kbDeleteBtn: document.getElementById('kbDeleteBtn'),
+        kbReadyHint: document.getElementById('kbReadyHint'),
+        ragAdminSettings: document.getElementById('ragAdminSettings'),
+        ragEnabledInput: document.getElementById('ragEnabledInput'),
+        ragEmbedProvider: document.getElementById('ragEmbedProvider'),
+        ragEmbedModel: document.getElementById('ragEmbedModel'),
+        ragEmbedDim: document.getElementById('ragEmbedDim'),
+        ragOcrProvider: document.getElementById('ragOcrProvider'),
+        ragOcrPurpose: document.getElementById('ragOcrPurpose'),
+        ragTopK: document.getElementById('ragTopK'),
+        ragMaxContext: document.getElementById('ragMaxContext'),
+        ragMaxPages: document.getElementById('ragMaxPages'),
+        ragSaveSettingsBtn: document.getElementById('ragSaveSettingsBtn'),
+        ragToggleBtn: document.getElementById('ragToggleBtn'),
+        ragMenu: document.getElementById('ragMenu'),
+        ragOptionsList: document.getElementById('ragOptionsList'),
+        ragCount: document.getElementById('ragCount'),
     };
 
     const settingsModal = el.settingsModalEl && typeof bootstrap !== 'undefined'
@@ -147,6 +178,9 @@
         : null;
     const libraryModal = el.libraryModalEl && typeof bootstrap !== 'undefined'
         ? new bootstrap.Modal(el.libraryModalEl)
+        : null;
+    const knowledgeModal = el.knowledgeModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(el.knowledgeModalEl)
         : null;
 
     if (typeof alertify !== 'undefined') {
@@ -581,6 +615,8 @@
         state.activeConversationId = null;
         state.messages = [];
         state.pendingAttachments = [];
+        state.selectedKbIds = [];
+        updateRagCount();
         renderAttachmentChips();
         if (el.messagesContainer) {
             el.messagesContainer.innerHTML = '';
@@ -608,6 +644,10 @@
             }
             renderModelOptions();
             updateTopBadge();
+
+            state.selectedKbIds = Array.isArray(data.conversation?.kb_ids)
+                ? data.conversation.kb_ids.map(Number) : [];
+            updateRagCount();
 
             placeComposerInChat();
             renderMessages();
@@ -683,6 +723,26 @@
                 body.innerHTML = R.renderStreaming(msg.content || '');
             }
             wrapper.appendChild(body);
+
+            if (!msg.isStreaming && Array.isArray(msg.sources) && msg.sources.length) {
+                const sourceWrap = document.createElement('div');
+                sourceWrap.className = 'ec-msg-sources';
+                msg.sources.forEach((source) => {
+                    const chip = document.createElement('a');
+                    chip.className = 'ec-source-chip';
+                    chip.href = apiUrl(`/api/knowledge/documents/${source.document_id}/file`);
+                    chip.target = '_blank';
+                    chip.rel = 'noopener noreferrer';
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-file-earmark-text';
+                    const text = document.createElement('span');
+                    const page = Number(source.page || 0);
+                    text.textContent = `${source.name || 'document'}${page > 0 ? ' · p.' + page : ''}`;
+                    chip.append(icon, text);
+                    sourceWrap.appendChild(chip);
+                });
+                wrapper.appendChild(sourceWrap);
+            }
 
             if (!msg.isStreaming) {
                 const actions = document.createElement('div');
@@ -873,6 +933,9 @@
             is_private: state.guest || state.isPrivate ? 1 : 0,
             attachment_ids: state.guest ? [] : attachmentIds,
         };
+        if (!state.guest && !state.isPrivate) {
+            payload.kb_ids = state.selectedKbIds;
+        }
         if (state.isPrivate || state.guest) {
             payload.history = state.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
         }
@@ -981,6 +1044,7 @@
                         streamingMsg.tokens_used = Number(finalMsg.tokens_used || 0);
                         streamingMsg.duration_ms = Number(finalMsg.duration_ms || 0);
                         streamingMsg.tokens_per_sec = Number(finalMsg.tokens_per_sec || 0);
+                        streamingMsg.sources = Array.isArray(finalMsg.sources) ? finalMsg.sources : [];
                         streamingMsg.isStreaming = false;
                         if (typeof parsed.guest_remaining === 'number') {
                             updateGuestQuota(parsed.guest_remaining);
@@ -1090,6 +1154,307 @@
         } catch (err) {
             alertify.error(err.message);
         }
+    }
+
+    // =========================================================================
+    // Knowledge base (RAG)
+    // =========================================================================
+    function openKnowledge() {
+        if (!knowledgeModal) return;
+        knowledgeModal.show();
+        loadKnowledge();
+    }
+
+    async function loadKnowledge() {
+        if (!el.kbList) return;
+        try {
+            const data = await apiFetch('/api/knowledge');
+            state.knowledge.bases = Array.isArray(data.bases) ? data.bases : [];
+            state.knowledge.embeddingReady = Boolean(data.embedding_ready);
+            state.knowledge.ocrReady = Boolean(data.ocr_ready);
+            state.knowledge.loaded = true;
+
+            const validIds = new Set(state.knowledge.bases.map((b) => Number(b.id)));
+            state.selectedKbIds = state.selectedKbIds.filter((id) => validIds.has(Number(id)));
+
+            const exists = state.knowledge.bases.some((b) => Number(b.id) === Number(state.knowledge.activeId));
+            if (!exists) {
+                state.knowledge.activeId = state.knowledge.bases.length ? Number(state.knowledge.bases[0].id) : null;
+            }
+
+            renderKnowledge();
+            renderRagMenu();
+            if (state.user?.role === 'admin') {
+                loadKnowledgeSettings();
+            }
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
+    function renderKnowledge() {
+        if (!el.kbList) return;
+        const bases = state.knowledge.bases;
+        el.kbList.innerHTML = '';
+
+        if (!bases.length) {
+            const empty = document.createElement('div');
+            empty.className = 'small text-secondary px-2 py-2';
+            empty.textContent = t('no_knowledge_bases', 'No knowledge bases yet');
+            el.kbList.appendChild(empty);
+        }
+
+        bases.forEach((base) => {
+            const row = document.createElement('div');
+            row.className = 'ec-kb-item' + (Number(base.id) === Number(state.knowledge.activeId) ? ' is-active' : '');
+
+            const name = document.createElement('span');
+            name.className = 'text-truncate';
+            name.textContent = base.name;
+
+            const meta = document.createElement('span');
+            meta.className = 'small text-secondary';
+            meta.textContent = String(Number(base.documents_count || 0));
+
+            row.append(name, meta);
+            row.addEventListener('click', () => {
+                state.knowledge.activeId = Number(base.id);
+                renderKnowledge();
+            });
+            el.kbList.appendChild(row);
+        });
+
+        const active = bases.find((b) => Number(b.id) === Number(state.knowledge.activeId)) || null;
+        if (el.kbTitle) el.kbTitle.textContent = active ? active.name : '—';
+
+        const canWrite = Boolean(active && active.can_write);
+        el.kbUploadBtn?.classList.toggle('d-none', !canWrite);
+        el.kbDeleteBtn?.classList.toggle('d-none', !canWrite);
+
+        if (el.kbReadyHint) {
+            const notes = [];
+            if (!state.knowledge.ocrReady) notes.push(t('ocr_missing', 'No OCR provider configured (DeepSeek key required).'));
+            if (!state.knowledge.embeddingReady) notes.push(t('embedding_missing', 'No Gemini provider configured; keyword search only.'));
+            el.kbReadyHint.textContent = notes.join(' ');
+        }
+
+        renderKnowledgeDocs(active);
+        el.ragAdminSettings?.classList.toggle('d-none', state.user?.role !== 'admin');
+    }
+
+    function statusLabel(status) {
+        if (status === 'ready') return t('status_ready', 'Ready');
+        if (status === 'failed') return t('status_failed', 'Failed');
+        if (status === 'indexing') return t('indexing', 'Indexing...');
+        return t('status_pending', 'Pending');
+    }
+
+    function renderKnowledgeDocs(base) {
+        if (!el.kbDocsList) return;
+        el.kbDocsList.innerHTML = '';
+
+        if (!base) return;
+
+        const docs = Array.isArray(base.documents) ? base.documents : [];
+        if (!docs.length) {
+            const empty = document.createElement('div');
+            empty.className = 'small text-secondary px-2 py-2';
+            empty.textContent = t('knowledge_empty', 'No documents yet');
+            el.kbDocsList.appendChild(empty);
+            return;
+        }
+
+        docs.forEach((doc) => {
+            const row = document.createElement('div');
+            row.className = 'ec-setting-row';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const name = document.createElement('div');
+            name.className = 'ec-setting-name text-truncate';
+            name.textContent = doc.original_name || 'document';
+            const desc = document.createElement('div');
+            desc.className = 'ec-setting-desc text-truncate';
+            const pages = Number(doc.pages || 0);
+            const chunks = Number(doc.chunks_count || 0);
+            desc.textContent = `${statusLabel(doc.status)} · ${pages} pp · ${chunks} chunks` + (doc.error ? ` · ${doc.error}` : '');
+            info.append(name, desc);
+
+            const actions = document.createElement('div');
+            actions.className = 'd-flex gap-1 flex-shrink-0';
+
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'ec-icon-btn';
+            openBtn.title = t('sources', 'Open');
+            openBtn.innerHTML = '<i class="bi bi-box-arrow-up-right"></i>';
+            openBtn.addEventListener('click', () => {
+                window.open(apiUrl(`/api/knowledge/documents/${doc.id}/file`), '_blank', 'noopener');
+            });
+
+            const reindexBtn = document.createElement('button');
+            reindexBtn.type = 'button';
+            reindexBtn.className = 'ec-icon-btn';
+            reindexBtn.title = t('reindex', 'Reindex');
+            reindexBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i>';
+            reindexBtn.addEventListener('click', () => reindexDocument(doc.id));
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'ec-icon-btn';
+            delBtn.title = t('delete', 'Delete');
+            delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+            delBtn.addEventListener('click', () => deleteKnowledgeDocument(doc.id));
+
+            actions.append(openBtn, reindexBtn, delBtn);
+            row.append(info, actions);
+            el.kbDocsList.appendChild(row);
+        });
+    }
+
+    async function reindexDocument(id) {
+        alertify.message(t('indexing', 'Indexing...'), 2);
+        try {
+            const data = await apiFetch(`/api/knowledge/documents/${id}/index`, { method: 'POST' });
+            const doc = data.document || {};
+            if (doc.status === 'failed') {
+                alertify.error(t('knowledge_index_failed', 'Indexing failed: ') + (doc.error || ''));
+            } else {
+                alertify.success(t('knowledge_indexed', 'Document indexed.'));
+            }
+        } catch (err) {
+            alertify.error(err.message);
+        }
+        await loadKnowledge();
+    }
+
+    function deleteKnowledgeDocument(id) {
+        alertify.confirm(
+            t('delete', 'Delete'),
+            t('confirm_delete_kb', 'Delete this document?'),
+            async () => {
+                try {
+                    await apiFetch(`/api/knowledge/documents/${id}`, { method: 'DELETE' });
+                    await loadKnowledge();
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            },
+            () => {}
+        );
+    }
+
+    async function loadKnowledgeSettings() {
+        if (!el.ragAdminSettings) return;
+        try {
+            const data = await apiFetch('/api/knowledge/settings');
+            const s = data.settings || {};
+
+            if (el.ragEnabledInput) el.ragEnabledInput.checked = Boolean(s.rag_enabled);
+            if (el.ragEmbedModel) el.ragEmbedModel.value = s.embedding_model || 'gemini-embedding-001';
+            if (el.ragEmbedDim) el.ragEmbedDim.value = String(s.embedding_dim || 1536);
+            if (el.ragOcrPurpose) el.ragOcrPurpose.value = s.ocr_purpose || 'text_recognition';
+            if (el.ragTopK) el.ragTopK.value = String(s.top_k || 6);
+            if (el.ragMaxContext) el.ragMaxContext.value = String(s.max_context_tokens || 3000);
+            if (el.ragMaxPages) el.ragMaxPages.value = String(s.max_pages || 200);
+
+            fillProviderSelect(el.ragEmbedProvider, s.gemini_providers || [], s.embedding_provider_id);
+            fillProviderSelect(el.ragOcrProvider, s.deepseek_providers || [], s.ocr_provider_id);
+        } catch {
+            // Admin settings are optional for non-admin users.
+        }
+    }
+
+    function fillProviderSelect(select, providers, selectedId) {
+        if (!select) return;
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '0';
+        none.textContent = '—';
+        select.appendChild(none);
+
+        providers.forEach((p) => {
+            const opt = document.createElement('option');
+            opt.value = String(p.id);
+            opt.textContent = p.name;
+            if (Number(p.id) === Number(selectedId)) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+
+    async function saveKnowledgeSettings() {
+        try {
+            await apiFetch('/api/knowledge/settings', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    rag_enabled: Boolean(el.ragEnabledInput?.checked),
+                    embedding_provider_id: Number(el.ragEmbedProvider?.value || 0),
+                    embedding_model: (el.ragEmbedModel?.value || '').trim(),
+                    embedding_dim: Number(el.ragEmbedDim?.value || 1536),
+                    ocr_provider_id: Number(el.ragOcrProvider?.value || 0),
+                    ocr_purpose: el.ragOcrPurpose?.value || 'text_recognition',
+                    top_k: Number(el.ragTopK?.value || 6),
+                    max_context_tokens: Number(el.ragMaxContext?.value || 3000),
+                    max_pages: Number(el.ragMaxPages?.value || 200),
+                }),
+            });
+            alertify.success(t('saved_success', 'Saved'));
+            await loadKnowledge();
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
+    function renderRagMenu() {
+        if (!el.ragOptionsList) return;
+        el.ragOptionsList.innerHTML = '';
+
+        if (!state.knowledge.bases.length) {
+            const empty = document.createElement('div');
+            empty.className = 'ec-rag-empty';
+            empty.textContent = t('no_knowledge_bases', 'No knowledge bases yet');
+            el.ragOptionsList.appendChild(empty);
+            updateRagCount();
+            return;
+        }
+
+        state.knowledge.bases.forEach((base) => {
+            const label = document.createElement('label');
+            label.className = 'ec-rag-option';
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'form-check-input';
+            cb.value = String(base.id);
+            cb.checked = state.selectedKbIds.includes(Number(base.id));
+            cb.addEventListener('change', () => {
+                const id = Number(base.id);
+                if (cb.checked) {
+                    if (!state.selectedKbIds.includes(id)) state.selectedKbIds.push(id);
+                } else {
+                    state.selectedKbIds = state.selectedKbIds.filter((x) => x !== id);
+                }
+                updateRagCount();
+            });
+
+            const text = document.createElement('span');
+            text.className = 'text-truncate';
+            text.textContent = base.name + (base.is_shared ? ' •' : '');
+
+            label.append(cb, text);
+            el.ragOptionsList.appendChild(label);
+        });
+
+        updateRagCount();
+    }
+
+    function updateRagCount() {
+        const count = state.selectedKbIds.length;
+        if (el.ragCount) {
+            el.ragCount.textContent = String(count);
+            el.ragCount.classList.toggle('d-none', count === 0);
+        }
+        el.ragToggleBtn?.classList.toggle('text-accent', count > 0);
     }
 
     async function openLibrary() {
@@ -1564,6 +1929,99 @@
             openLibrary();
             if (isMobile()) closeMobileSidebar();
         });
+
+        el.knowledgeBtn?.addEventListener('click', () => {
+            openKnowledge();
+            if (isMobile()) closeMobileSidebar();
+        });
+
+        el.ragToggleBtn?.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const willOpen = el.ragMenu?.classList.contains('d-none');
+            el.ragMenu?.classList.toggle('d-none', !willOpen);
+            el.ragToggleBtn.setAttribute('aria-expanded', String(Boolean(willOpen)));
+            if (willOpen) {
+                loadKnowledge();
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (el.ragMenu && !el.ragMenu.classList.contains('d-none')
+                && !el.ragMenu.contains(event.target)
+                && !el.ragToggleBtn?.contains(event.target)) {
+                el.ragMenu.classList.add('d-none');
+                el.ragToggleBtn?.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        el.kbNewBtn?.addEventListener('click', () => {
+            el.kbCreateForm?.classList.remove('d-none');
+            el.kbNameInput?.focus();
+        });
+        el.kbCancelBtn?.addEventListener('click', () => el.kbCreateForm?.classList.add('d-none'));
+        el.kbCreateForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const name = (el.kbNameInput?.value || '').trim();
+            if (!name) return;
+            try {
+                await apiFetch('/api/knowledge/bases', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, is_shared: Boolean(el.kbSharedInput?.checked) }),
+                });
+                if (el.kbNameInput) el.kbNameInput.value = '';
+                if (el.kbSharedInput) el.kbSharedInput.checked = false;
+                el.kbCreateForm?.classList.add('d-none');
+                await loadKnowledge();
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        el.kbUploadBtn?.addEventListener('click', () => el.kbFileInput?.click());
+        el.kbFileInput?.addEventListener('change', async () => {
+            const files = Array.from(el.kbFileInput.files || []);
+            el.kbFileInput.value = '';
+            const baseId = state.knowledge.activeId;
+            if (!baseId || !files.length) return;
+
+            for (const file of files) {
+                const form = new FormData();
+                form.append('kb_id', String(baseId));
+                form.append('file', file);
+                try {
+                    const created = await apiFetch('/api/knowledge/documents', { method: 'POST', body: form });
+                    const doc = created.document || {};
+                    if (doc.id) {
+                        await reindexDocument(doc.id);
+                    }
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            }
+            await loadKnowledge();
+        });
+
+        el.kbDeleteBtn?.addEventListener('click', () => {
+            const baseId = state.knowledge.activeId;
+            if (!baseId) return;
+            alertify.confirm(
+                t('delete', 'Delete'),
+                t('confirm_delete_kb', 'Delete this knowledge base and all its documents?'),
+                async () => {
+                    try {
+                        await apiFetch(`/api/knowledge/bases/${baseId}`, { method: 'DELETE' });
+                        state.knowledge.activeId = null;
+                        state.selectedKbIds = state.selectedKbIds.filter((id) => id !== Number(baseId));
+                        updateRagCount();
+                        await loadKnowledge();
+                    } catch (err) {
+                        alertify.error(err.message);
+                    }
+                },
+                () => {}
+            );
+        });
+
+        el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
 
         el.privateToggleBtn?.addEventListener('click', () => {
             state.isPrivate = !state.isPrivate;
