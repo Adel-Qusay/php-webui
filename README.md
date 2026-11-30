@@ -185,7 +185,7 @@ All settings live in `.env`:
 | `APP_NAME` | `PHP WebUI` | Fallback application name (the admin **Platform Name** overrides it in the UI). |
 | `APP_ENV` | `production` | `production` or `local`. |
 | `APP_DEBUG` | `false` | Never enable in production. |
-| `APP_URL` | `http://localhost` | Public base URL, used for absolute links. |
+| `APP_URL` | `http://localhost` | Public base URL (optional, kept for reverse-proxy setups). |
 | `APP_KEY` | *(empty)* | Optional 32+ char secret. If empty, a key is generated in `storage/app.key`. |
 | `ALLOW_REGISTRATION` | `true` | Allow self-service sign-ups after the admin exists. |
 | `DB_PATH` | `storage/database/php-webui.sqlite` | SQLite file path (relative to the project root or absolute). |
@@ -296,7 +296,7 @@ php-webui/
 ├── routes/web.php          Route definitions
 ├── templates/              PHP templates (layout, auth, settings, components)
 ├── storage/                SQLite DB, uploads, logs, app.key (not public)
-├── docs/screenshots/       Screenshots used by this README
+├── docs/screenshots/       Place screenshots for the README here
 ├── router.php              Router for PHP's built-in development server
 ├── nginx.conf.example
 ├── .htaccess
