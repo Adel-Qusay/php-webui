@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Streaming Markdown code blocks were truncated to their first line and the closing fence rendered as a stray empty block; fenced blocks now render fully while streaming and stay in sync with the server-rendered HTML.
+- A pending animation frame could overwrite the final server-rendered message after a stream finished, leaving code blocks unhighlighted until the conversation was reopened.
+
 ### Planned
 
 - Password change / reset and optional TOTP two-factor authentication.

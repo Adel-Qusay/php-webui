@@ -27,9 +27,11 @@ final class ContentRenderer
         $text = str_replace(["\r\n", "\r"], "\n", $raw);
         $text = str_replace(self::PLACEHOLDER_PREFIX, '', $text);
 
-        // 1. Extract Markdown fenced code blocks (``` or ~~~) BEFORE escaping
+        // 1. Extract Markdown fenced code blocks (``` or ~~~) BEFORE escaping.
+        //    The trailing (?![\s\S]) alternative treats an unterminated fence at
+        //    the end of the text as a code block (mirrors the streaming renderer).
         $text = (string) preg_replace_callback(
-            '/^[ \t]*(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\1[ \t]*$/m',
+            '/^[ \t]*(`{3,}|~{3,})([^\n]*)(?:\n|(?![\s\S]))([\s\S]*?)(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/m',
             function (array $m): string {
                 $lang = trim($m[2]);
                 return $this->storeCodeBlock($m[3], $lang);

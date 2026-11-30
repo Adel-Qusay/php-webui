@@ -850,6 +850,7 @@
 
         const controller = new AbortController();
         state.abortController = controller;
+        let streamFrame = 0;
 
         try {
             const res = await fetch(apiUrl(path), {
@@ -875,8 +876,11 @@
             const scheduleStreamRender = () => {
                 if (renderScheduled) return;
                 renderScheduled = true;
-                requestAnimationFrame(() => {
+                streamFrame = requestAnimationFrame(() => {
+                    streamFrame = 0;
                     renderScheduled = false;
+                    // Stream already finished: keep the authoritative server-rendered HTML.
+                    if (!streamingMsg.isStreaming) return;
                     const lastWrapper = el.messagesContainer?.lastElementChild;
                     const body = lastWrapper?.querySelector('.ec-msg-assistant-body');
                     if (body) {
@@ -941,6 +945,10 @@
                 alertify.error(err.message || t('error_generic', 'Error'));
             }
         } finally {
+            if (streamFrame) {
+                cancelAnimationFrame(streamFrame);
+                streamFrame = 0;
+            }
             state.isStreaming = false;
             state.abortController = null;
             streamingMsg.isStreaming = false;

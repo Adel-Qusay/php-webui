@@ -84,7 +84,7 @@
         let text = String(raw || '').replace(/\r\n?/g, '\n').replace(/\x1A/g, '');
 
         // Handle fenced code blocks (including an unclosed block still streaming!)
-        text = text.replace(/^[ \t]*(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)(?:^[ \t]*\1[ \t]*$|$)/gm, (_, fence, langRaw, code) => {
+        text = text.replace(/^[ \t]*(`{3,}|~{3,})([^\n]*)(?:\n|(?![\s\S]))([\s\S]*?)(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gm, (_, fence, langRaw, code) => {
             const lang = normalizeLang(langRaw);
             const label = lang || 'code';
             const cls = lang ? `language-${lang}` : 'ec-code-auto';
