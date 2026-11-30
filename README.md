@@ -19,6 +19,7 @@ PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build st
 
 - [Overview](#overview)
 - [Who is it for?](#who-is-it-for)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Requirements](#requirements)
@@ -56,6 +57,22 @@ PHP WebUI is designed for **small companies and organizations** that want AI cha
 It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), behind a single domain, with an administrator who configures providers and modes once.
 
 > **Not** a multi-tenant SaaS platform, and not a replacement for a full enterprise AI gateway. It is intentionally small, readable, and easy to audit and modify.
+
+---
+
+## Screenshots
+
+| Home — dark theme | Home — light theme |
+|---|---|
+| ![Home screen in dark theme](docs/screenshots/dark-home.png) | ![Home screen in light theme](docs/screenshots/light-home.png) |
+
+| Streaming answer with Markdown and code | Completed answer with token and speed stats |
+|---|---|
+| ![Chat request with a streamed answer and syntax-highlighted code](docs/screenshots/chat-start.png) | ![Completed chat answer with usage statistics](docs/screenshots/chat-end.png) |
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings modal with appearance, branding, and provider options" width="760">
+</p>
 
 ---
 
