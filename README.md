@@ -2,7 +2,7 @@
 
 # PHP WebUI
 
-**A lightweight, self-hosted AI chat interface for small companies and organizations.**
+**A fast, lightweight, and beautifully simple self-hosted AI chat platform. Built for speed, designed for clarity, and made to give you full control over your AI experience.**
 
 PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build step, no heavy frontend framework, no external database server.
 
