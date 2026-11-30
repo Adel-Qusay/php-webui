@@ -45,6 +45,10 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 <i class="bi bi-shield-lock"></i>
                                 <span data-i18n="api_and_rules"><?= $esc($i18n['api_and_rules']) ?></span>
                             </button>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="embeddings_ocr">
+                                <i class="bi bi-cpu"></i>
+                                <span data-i18n="embeddings_ocr"><?= $esc($i18n['embeddings_ocr']) ?></span>
+                            </button>
                         <?php endif; ?>
                     </div>
                 </nav>
@@ -285,6 +289,90 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 <div class="ec-provider-card">
                                     <div class="fw-semibold small mb-2">Users</div>
                                     <div id="adminUsersList" class="ec-setting-group"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Embeddings & OCR (Admin only) -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="embeddings_ocr">
+                            <div class="ec-admin-list">
+                                <div class="ec-provider-card">
+                                    <div class="fw-semibold small mb-2" data-i18n="embeddings"><?= $esc($i18n['embeddings']) ?></div>
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="ec-label" for="ragEmbedProvider" data-i18n="embedding_provider"><?= $esc($i18n['embedding_provider']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragEmbedProvider"></select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragEmbedModel" data-i18n="embedding_model"><?= $esc($i18n['embedding_model']) ?></label>
+                                            <input type="text" class="form-control form-control-sm ec-input" id="ragEmbedModel" dir="ltr" placeholder="text-embedding-3-small">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
+                                                <option value="0" data-i18n="dimension_auto"><?= $esc($i18n['dimension_auto']) ?></option>
+                                                <option value="256">256</option>
+                                                <option value="512">512</option>
+                                                <option value="768">768</option>
+                                                <option value="1024">1024</option>
+                                                <option value="1536">1536</option>
+                                                <option value="3072">3072</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-text small text-secondary mt-2" data-i18n="embedding_hint"><?= $esc($i18n['embedding_hint']) ?></div>
+                                </div>
+
+                                <div class="ec-provider-card">
+                                    <div class="fw-semibold small mb-2" data-i18n="ocr"><?= $esc($i18n['ocr']) ?></div>
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="ec-label" for="ragOcrProvider" data-i18n="ocr_provider"><?= $esc($i18n['ocr_provider']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragOcrProvider"></select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="ec-label" for="ragOcrModel" data-i18n="ocr_model"><?= $esc($i18n['ocr_model']) ?></label>
+                                            <input type="text" class="form-control form-control-sm ec-input" id="ragOcrModel" dir="ltr" placeholder="gemini-2.5-flash">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
+                                                <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
+                                                <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="ec-label">&nbsp;</label>
+                                            <div class="small text-secondary" id="ragOcrStrategy"></div>
+                                        </div>
+                                    </div>
+                                    <div class="form-text small text-secondary" data-i18n="ocr_hint"><?= $esc($i18n['ocr_hint']) ?></div>
+                                </div>
+
+                                <div class="ec-provider-card">
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <span class="ec-setting-name" data-i18n="rag_enabled"><?= $esc($i18n['rag_enabled']) ?></span>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="ragEnabledInput">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragTopK" data-i18n="rag_top_k"><?= $esc($i18n['rag_top_k']) ?></label>
+                                            <input type="number" min="1" max="20" class="form-control form-control-sm ec-input" id="ragTopK">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragMaxContext" data-i18n="rag_max_context"><?= $esc($i18n['rag_max_context']) ?></label>
+                                            <input type="number" min="500" max="20000" step="100" class="form-control form-control-sm ec-input" id="ragMaxContext">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragMaxPages" data-i18n="rag_max_pages"><?= $esc($i18n['rag_max_pages']) ?></label>
+                                            <input type="number" min="1" max="1000" class="form-control form-control-sm ec-input" id="ragMaxPages">
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-3">
+                                        <button type="button" class="btn btn-sm ec-btn-accent" id="ragSaveSettingsBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

@@ -58,62 +58,7 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                         <div class="small text-secondary mb-2" id="kbReadyHint"></div>
                         <div class="ec-admin-list" id="kbDocsList"></div>
 
-                        <?php if ($isAdmin): ?>
-                            <div class="ec-provider-card mt-3 d-none" id="ragAdminSettings">
-                                <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <span class="ec-setting-name" data-i18n="rag_enabled"><?= $esc($i18n['rag_enabled']) ?></span>
-                                    <div class="form-check form-switch m-0">
-                                        <input class="form-check-input" type="checkbox" id="ragEnabledInput">
-                                    </div>
-                                </div>
-
-                                <div class="row g-2">
-                                    <div class="col-md-6">
-                                        <label class="ec-label" for="ragEmbedProvider" data-i18n="embedding_provider"><?= $esc($i18n['embedding_provider']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragEmbedProvider"></select>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="ec-label" for="ragEmbedModel" data-i18n="embedding_model"><?= $esc($i18n['embedding_model']) ?></label>
-                                        <input type="text" class="form-control form-control-sm ec-input" id="ragEmbedModel" dir="ltr">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
-                                            <option value="768">768</option>
-                                            <option value="1536">1536</option>
-                                            <option value="3072">3072</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-5">
-                                        <label class="ec-label" for="ragOcrProvider" data-i18n="ocr_provider"><?= $esc($i18n['ocr_provider']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragOcrProvider"></select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
-                                            <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
-                                            <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="ec-label" for="ragTopK" data-i18n="rag_top_k"><?= $esc($i18n['rag_top_k']) ?></label>
-                                        <input type="number" min="1" max="20" class="form-control form-control-sm ec-input" id="ragTopK">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="ec-label" for="ragMaxContext" data-i18n="rag_max_context"><?= $esc($i18n['rag_max_context']) ?></label>
-                                        <input type="number" min="500" max="20000" step="100" class="form-control form-control-sm ec-input" id="ragMaxContext">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="ec-label" for="ragMaxPages" data-i18n="rag_max_pages"><?= $esc($i18n['rag_max_pages']) ?></label>
-                                        <input type="number" min="1" max="1000" class="form-control form-control-sm ec-input" id="ragMaxPages">
-                                    </div>
-                                </div>
-
-                                <div class="d-flex justify-content-end mt-2">
-                                    <button type="button" class="btn btn-sm ec-btn-accent" id="ragSaveSettingsBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
-                                </div>
-                            </div>
-                        <?php endif; ?>
+                        
                     </div>
                 </div>
             </div>

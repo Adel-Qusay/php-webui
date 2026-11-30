@@ -47,7 +47,7 @@
         guest: Boolean(boot.guest),
         guestQuota: boot.guestQuota || null,
         loginUrl: boot.loginUrl || '',
-        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false },
+        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [] },
         selectedKbIds: [],
     };
 
@@ -156,13 +156,14 @@
         kbFileInput: document.getElementById('kbFileInput'),
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
-        ragAdminSettings: document.getElementById('ragAdminSettings'),
         ragEnabledInput: document.getElementById('ragEnabledInput'),
         ragEmbedProvider: document.getElementById('ragEmbedProvider'),
         ragEmbedModel: document.getElementById('ragEmbedModel'),
         ragEmbedDim: document.getElementById('ragEmbedDim'),
         ragOcrProvider: document.getElementById('ragOcrProvider'),
+        ragOcrModel: document.getElementById('ragOcrModel'),
         ragOcrPurpose: document.getElementById('ragOcrPurpose'),
+        ragOcrStrategy: document.getElementById('ragOcrStrategy'),
         ragTopK: document.getElementById('ragTopK'),
         ragMaxContext: document.getElementById('ragMaxContext'),
         ragMaxPages: document.getElementById('ragMaxPages'),
@@ -1184,9 +1185,6 @@
 
             renderKnowledge();
             renderRagMenu();
-            if (state.user?.role === 'admin') {
-                loadKnowledgeSettings();
-            }
         } catch (err) {
             alertify.error(err.message);
         }
@@ -1239,7 +1237,6 @@
         }
 
         renderKnowledgeDocs(active);
-        el.ragAdminSettings?.classList.toggle('d-none', state.user?.role !== 'admin');
     }
 
     function statusLabel(status) {
@@ -1345,21 +1342,24 @@
     }
 
     async function loadKnowledgeSettings() {
-        if (!el.ragAdminSettings) return;
+        if (!el.ragEmbedProvider) return;
         try {
             const data = await apiFetch('/api/knowledge/settings');
             const s = data.settings || {};
+            state.knowledge.ragProviders = Array.isArray(s.providers) ? s.providers : [];
 
             if (el.ragEnabledInput) el.ragEnabledInput.checked = Boolean(s.rag_enabled);
-            if (el.ragEmbedModel) el.ragEmbedModel.value = s.embedding_model || 'gemini-embedding-001';
-            if (el.ragEmbedDim) el.ragEmbedDim.value = String(s.embedding_dim || 1536);
+            if (el.ragEmbedModel) el.ragEmbedModel.value = s.embedding_model || '';
+            if (el.ragEmbedDim) el.ragEmbedDim.value = String(s.embedding_dim ?? 0);
+            if (el.ragOcrModel) el.ragOcrModel.value = s.ocr_model || '';
             if (el.ragOcrPurpose) el.ragOcrPurpose.value = s.ocr_purpose || 'text_recognition';
             if (el.ragTopK) el.ragTopK.value = String(s.top_k || 6);
             if (el.ragMaxContext) el.ragMaxContext.value = String(s.max_context_tokens || 3000);
             if (el.ragMaxPages) el.ragMaxPages.value = String(s.max_pages || 200);
+            if (el.ragOcrStrategy) el.ragOcrStrategy.textContent = s.ocr_strategy || '';
 
-            fillProviderSelect(el.ragEmbedProvider, s.gemini_providers || [], s.embedding_provider_id);
-            fillProviderSelect(el.ragOcrProvider, s.deepseek_providers || [], s.ocr_provider_id);
+            fillProviderSelect(el.ragEmbedProvider, s.providers || [], s.embedding_provider_id);
+            fillProviderSelect(el.ragOcrProvider, s.providers || [], s.ocr_provider_id);
         } catch {
             // Admin settings are optional for non-admin users.
         }
@@ -1376,7 +1376,13 @@
         providers.forEach((p) => {
             const opt = document.createElement('option');
             opt.value = String(p.id);
-            opt.textContent = p.name;
+            let label = String(p.name || 'Provider');
+            if (p.driver) label += ' · ' + p.driver;
+            if (!p.has_key) {
+                label += t('provider_no_key', ' (no key)');
+                opt.disabled = true;
+            }
+            opt.textContent = label;
             if (Number(p.id) === Number(selectedId)) opt.selected = true;
             select.appendChild(opt);
         });
@@ -1390,8 +1396,9 @@
                     rag_enabled: Boolean(el.ragEnabledInput?.checked),
                     embedding_provider_id: Number(el.ragEmbedProvider?.value || 0),
                     embedding_model: (el.ragEmbedModel?.value || '').trim(),
-                    embedding_dim: Number(el.ragEmbedDim?.value || 1536),
+                    embedding_dim: Number(el.ragEmbedDim?.value || 0),
                     ocr_provider_id: Number(el.ragOcrProvider?.value || 0),
+                    ocr_model: (el.ragOcrModel?.value || '').trim(),
                     ocr_purpose: el.ragOcrPurpose?.value || 'text_recognition',
                     top_k: Number(el.ragTopK?.value || 6),
                     max_context_tokens: Number(el.ragMaxContext?.value || 3000),
@@ -1399,7 +1406,7 @@
                 }),
             });
             alertify.success(t('saved_success', 'Saved'));
-            await loadKnowledge();
+            await loadKnowledgeSettings();
         } catch (err) {
             alertify.error(err.message);
         }
@@ -1528,6 +1535,9 @@
         }
         if (tabKey === 'statistics') {
             loadStats();
+        }
+        if (tabKey === 'embeddings_ocr' && state.user?.role === 'admin') {
+            loadKnowledgeSettings();
         }
         if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
             loadAdminConfig();
@@ -2022,6 +2032,25 @@
         });
 
         el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
+
+        el.ragEmbedProvider?.addEventListener('change', () => {
+            const provider = state.knowledge.ragProviders.find((p) => Number(p.id) === Number(el.ragEmbedProvider.value));
+            if (!provider || !el.ragEmbedModel || el.ragEmbedModel.value.trim() !== '') return;
+            if (provider.driver === 'gemini') {
+                el.ragEmbedModel.value = 'gemini-embedding-001';
+            } else if (provider.driver === 'openai') {
+                el.ragEmbedModel.value = 'text-embedding-3-small';
+            } else {
+                el.ragEmbedModel.value = provider.default_model || '';
+            }
+        });
+
+        el.ragOcrProvider?.addEventListener('change', () => {
+            const provider = state.knowledge.ragProviders.find((p) => Number(p.id) === Number(el.ragOcrProvider.value));
+            if (provider && el.ragOcrModel && el.ragOcrModel.value.trim() === '') {
+                el.ragOcrModel.value = provider.default_model || '';
+            }
+        });
 
         el.privateToggleBtn?.addEventListener('click', () => {
             state.isPrivate = !state.isPrivate;

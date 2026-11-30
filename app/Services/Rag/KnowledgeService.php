@@ -244,7 +244,10 @@ final class KnowledgeService
                         $chunks
                     ));
                     $embeddingModel = $this->embeddingService->model();
-                    $embeddingDim = $this->embeddingService->dimensions();
+                    $embeddingDim = count($embeddings[0] ?? []);
+                    if ($embeddingDim === 0) {
+                        $embeddingDim = $this->embeddingService->dimensions();
+                    }
                 } catch (\Throwable $e) {
                     $warning = 'Embeddings were skipped: ' . $e->getMessage();
                     $this->logger->error('Knowledge embeddings failed', ['document_id' => $documentId, 'error' => $e->getMessage()]);
@@ -489,16 +492,16 @@ final class KnowledgeService
      */
     public function adminSettings(): array
     {
-        $providers = $this->providerModel->listAllForAdmin();
-        $gemini = [];
-        $deepseek = [];
-        foreach ($providers as $provider) {
-            if ((string) $provider['driver'] === 'gemini' && !empty($provider['has_key'])) {
-                $gemini[] = ['id' => (int) $provider['id'], 'name' => (string) $provider['name']];
-            }
-            if (str_contains(strtolower((string) $provider['api_endpoint']), 'api.deepseek.com') && !empty($provider['has_key'])) {
-                $deepseek[] = ['id' => (int) $provider['id'], 'name' => (string) $provider['name']];
-            }
+        $providers = [];
+        foreach ($this->providerModel->listAllForAdmin() as $provider) {
+            $providers[] = [
+                'id' => (int) $provider['id'],
+                'name' => (string) $provider['name'],
+                'driver' => (string) $provider['driver'],
+                'endpoint' => (string) $provider['api_endpoint'],
+                'default_model' => (string) ($provider['default_model'] ?? ''),
+                'has_key' => !empty($provider['has_key']),
+            ];
         }
 
         return [
@@ -508,13 +511,14 @@ final class KnowledgeService
             'max_pages' => $this->maxPages(),
             'embedding_provider_id' => (int) $this->appSettings->get('embedding_provider_id', '0'),
             'embedding_model' => (string) $this->appSettings->get('embedding_model', 'gemini-embedding-001'),
-            'embedding_dim' => (int) $this->appSettings->get('embedding_dim', '1536'),
+            'embedding_dim' => (int) $this->appSettings->get('embedding_dim', '0'),
             'ocr_provider_id' => (int) $this->appSettings->get('ocr_provider_id', '0'),
+            'ocr_model' => $this->ocrService->model(),
             'ocr_purpose' => $this->ocrService->purpose(),
+            'ocr_strategy' => $this->ocrService->driverLabel(),
             'embedding_ready' => $this->embeddingService->isConfigured(),
             'ocr_ready' => $this->ocrService->isConfigured(),
-            'gemini_providers' => $gemini,
-            'deepseek_providers' => $deepseek,
+            'providers' => $providers,
         ];
     }
 
@@ -545,12 +549,18 @@ final class KnowledgeService
         }
         if (array_key_exists('embedding_dim', $data)) {
             $dim = (int) $data['embedding_dim'];
-            if (in_array($dim, [768, 1536, 3072], true)) {
+            if (in_array($dim, [0, 256, 512, 768, 1024, 1536, 3072], true)) {
                 $updates['embedding_dim'] = (string) $dim;
             }
         }
         if (array_key_exists('ocr_provider_id', $data)) {
             $updates['ocr_provider_id'] = (string) max(0, (int) $data['ocr_provider_id']);
+        }
+        if (array_key_exists('ocr_model', $data)) {
+            $ocrModel = trim((string) $data['ocr_model']);
+            if ($ocrModel === '' || preg_match('/^[a-zA-Z0-9._:\/-]{2,120}$/', $ocrModel)) {
+                $updates['ocr_model'] = $ocrModel;
+            }
         }
         if (array_key_exists('ocr_purpose', $data)) {
             $purpose = (string) $data['ocr_purpose'];
