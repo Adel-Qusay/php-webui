@@ -4,11 +4,14 @@
 
 **A fast, lightweight, and beautifully simple self-hosted AI chat platform. Built for speed, designed for clarity, and made to give you full control over your AI experience.**
 
+**Built-in RAG:** index your own documents, retrieve with hybrid keyword + semantic search, cite sources, and enforce strict answer grounding.
+
 PHP + FlightPHP + SQLite + Bootstrap 5 + Vanilla JavaScript — no Node build step, no heavy frontend framework, no external database server.
 
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![FlightPHP](https://img.shields.io/badge/FlightPHP-3.x-8B5CF6)](https://flightphp.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![RAG](https://img.shields.io/badge/RAG-hybrid%20search-0EA5E9)](#knowledge-base-rag)
 [![License](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
 
 </div>
@@ -47,6 +50,8 @@ PHP WebUI is a **single-tenant, self-hosted AI chat platform** that you can inst
 
 Everything is stored locally in a single SQLite file. There is no telemetry, no third-party analytics, and no SaaS dependency: your conversations, uploads, and provider keys never leave your server.
 
+It also ships with a complete, self-hosted **RAG stack**: document knowledge bases, OCR for scanned PDFs and images, pluggable embeddings (including local models), hybrid retrieval with page-level citations, and an optional strict mode that answers only from your sources.
+
 ### Who is it for?
 
 PHP WebUI is designed for **small companies and organizations** that want AI chat under their own control without the cost and complexity of an enterprise platform:
@@ -54,7 +59,7 @@ PHP WebUI is designed for **small companies and organizations** that want AI cha
 - **Small businesses and startups** (2–50 people) that need a shared AI workspace without per-seat SaaS fees.
 - **Non-profits, NGOs, and community organizations** that must keep sensitive data on their own infrastructure.
 - **Clinics, law firms, and professional offices** that want an internal assistant with a controlled system prompt and no data leaving the building.
-- **Schools, training centers, and research groups** that need several accounts on one budget-friendly server.
+- **Schools, training centers, and research groups** that need several accounts on one budget-friendly server and want answers grounded in their curricula, textbooks, and past exams.
 - **Agencies and IT providers** that deploy and maintain a chat tool for multiple small clients.
 
 It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), behind a single domain, with an administrator who configures providers and modes once.
@@ -86,11 +91,19 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Real-time streaming** responses over Server-Sent Events (SSE) with stop, regenerate, and edit-message actions.
 - **Rich rendering**: Markdown, nested BBCode, pipe tables, task lists, and syntax-highlighted code blocks with one-click copy.
 - **Sandboxed HTML preview**: render `html`, `svg`, and `xml` code blocks inside an isolated iframe (no scripts, no same-origin access).
-- **Knowledge base (RAG)**: hybrid keyword + semantic retrieval over your own documents, with clickable sources and page numbers.
 - **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
 - **Searchable history** with rename, delete, and export to Markdown or JSON.
 - **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
+
+### Knowledge base & RAG
+
+- **Shared and personal knowledge bases** with document upload, indexing status, reindex, and delete.
+- **OCR for any document**: DeepSeek native OCR (PDF, Word, PowerPoint, images), Gemini vision, or any OpenAI-compatible vision model.
+- **Pluggable embeddings**: Gemini `batchEmbedContents` or any OpenAI-compatible `/embeddings` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, vLLM).
+- **Hybrid retrieval**: SQLite FTS5 (BM25) + exact cosine similarity over `float32` vectors, merged with reciprocal rank fusion and capped by a token budget.
+- **Grounded answers**: every reply can show its sources (document + page) as clickable chips.
+- **Strict mode**: answer only from retrieved excerpts, refuse when nothing relevant is found, and flag uncited answers.
 
 ### AI engine
 
@@ -133,6 +146,8 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 | Language | PHP 8.1+ |
 | Framework | FlightPHP 3.x |
 | Database | SQLite 3 (PDO, WAL mode) |
+| RAG retrieval | SQLite FTS5 (BM25) + exact cosine over float32 embeddings, RRF hybrid |
+| OCR / embeddings | DeepSeek OCR, Gemini vision/embeddings, any OpenAI-compatible endpoint |
 | Frontend | Bootstrap 5.3, Bootstrap Icons, AlertifyJS, Highlight.js |
 | JavaScript | Vanilla ES2020+ modules (no bundler) |
 | Styling | Hand-written CSS with custom properties |
@@ -489,7 +504,7 @@ Released under the [MIT License](LICENSE).
 
 ## نبذة بالعربية
 
-**PHP WebUI** واجهة محادثة ذكاء اصطناعي خفيفة تُثبَّت على استضافة PHP عادية، وتوجَّه أساسًا إلى **الشركات الصغيرة والمنظمات** التي تريد استخدام الذكاء الاصطناعي مع الحفاظ على بياناتها داخل خوادمها. تعمل مع OpenAI وGemini وClaude وGroq وxAI وOpenRouter وأي واجهة متوافقة مع OpenAI، وتدعم البث المباشر للردود، والمرفقات (صور وPDF)، والوضع الخاص، ووضع لوحة تحكم لإدارة المزوّدين والنماذج والمستخدمين. كل البيانات تُخزَّن محليًا في ملف SQLite واحد، دون أي تتبّع أو خدمة سحابية خارجية.
+**PHP WebUI** واجهة محادثة ذكاء اصطناعي خفيفة تُثبَّت على استضافة PHP عادية، وتوجَّه أساسًا إلى **الشركات الصغيرة والمنظمات** التي تريد استخدام الذكاء الاصطناعي مع الحفاظ على بياناتها داخل خوادمها. تعمل مع OpenAI وGemini وClaude وGroq وxAI وOpenRouter وأي واجهة متوافقة مع OpenAI، وتدعم البث المباشر للردود، والمرفقات (صور وPDF)، والوضع الخاص، ووضع لوحة تحكم لإدارة المزوّدين والنماذج والمستخدمين. وتتضمّن **قاعدة معرفة RAG** متكاملة: رفع المستندات، وOCR للملفات الممسوحة، وبحث هجين بالكلمات والمتجهات، واستشهادات بالمصادر، ووضعًا صارمًا يجيب من قاعدة المعرفة فقط. كل البيانات تُخزَّن محليًا في ملف SQLite واحد، دون أي تتبّع أو خدمة سحابية خارجية.
 
 ---
 
