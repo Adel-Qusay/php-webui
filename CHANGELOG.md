@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Image, PDF, and text attachments with a per-user file library.
 - Private (non-persisted) chats, conversation search, rename, delete, and export to Markdown/JSON.
 - Guest access: account-less chats with an admin-configurable daily message limit, counted per session and per IP, with ephemeral conversations that are never stored, plus a language switcher on the guest page.
+- Pinned/bookmarked conversations, ordered first in the sidebar.
 - English, Arabic (RTL), and French interfaces with dark, light, and system themes.
 
 #### Knowledge base and RAG
@@ -37,13 +38,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - DeepSeek OCR for PDF, Word, PowerPoint, and image files (page-by-page text), Gemini vision for PDFs and images, and any OpenAI-compatible vision model for images.
 - Embeddings via Google Gemini (`batchEmbedContents`) or any OpenAI-compatible `/embeddings` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, vLLM), with automatic or fixed dimensions.
 - Hybrid retrieval: SQLite FTS5 (BM25) plus exact cosine similarity over `float32` vectors, merged with reciprocal rank fusion and capped by a token budget.
-- Page-level citations shown as source chips under assistant answers.
+- Page-level citations shown as a numbered **Sources** list under every assistant answer, with document name, page, snippet, and file link.
+- Knowledge document content preview: inspect the stored pages/chunks (with search and pagination) before relying on a document.
 - Strict mode: answers only from retrieved excerpts, refuses when nothing relevant is found (without calling the model), and flags answers that cite no source.
 - Dedicated **Embeddings & OCR** admin settings tab for providers, models, dimensions, OCR mode, and retrieval limits.
 
 #### Administration and security
 
 - Admin panel: branding (logo/favicon/footer), providers and encrypted keys, model/mode mapping, user management, maintenance mode, statistics, and external REST API with a rotatable bearer token.
+- Provider capabilities (chat / embeddings / OCR) so embedding and OCR providers never appear in the chat model list.
+- Reorganized settings tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Users, Platform, API & Security, Statistics.
+- Responsive tables with search and pagination for knowledge documents, the file library, and users (server-side pagination for large user lists).
 - Knowledge base permissions: shared bases writable by admins, personal bases isolated per user, and no knowledge access for guests.
 - Security layer: PDO prepared statements, CSRF protection, hardened sessions, encrypted provider keys (Sodium/AES-256-GCM), SSRF guard with DNS pinning, rate limiting, and CSP/security headers.
 - Prompt-injection guardrails for retrieved documents and user content.
@@ -52,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - RAG tuning (providers, models, dimensions, strict mode, limits) lives in **Settings → Embeddings & OCR** instead of the Knowledge dialog.
 - OCR and embedding providers are no longer limited to DeepSeek/Gemini; any configured provider with a key can be selected.
+- Embedding/OCR provider labels no longer mention specific vendors; supported examples moved to the help text.
+- The chat model selector now lists only providers marked with the **chat** capability.
 
 ### Fixed
 

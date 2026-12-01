@@ -51,6 +51,36 @@ final class AttachmentModel
         return $stmt->fetchAll();
     }
 
+    /**
+     * @return array{items: array<int, array<string, mixed>>, total: int}
+     */
+    public function listForUserPaged(int $userId, int $limit, int $offset, string $query = ''): array
+    {
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, $offset);
+
+        $where = 'WHERE user_id = :uid';
+        $params = [':uid' => $userId];
+        if ($query !== '') {
+            $where .= ' AND original_name LIKE :q';
+            $params[':q'] = '%' . $query . '%';
+        }
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM attachments ' . $where);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, conversation_id, original_name, mime_type, size_bytes, created_at
+             FROM attachments ' . $where . '
+             ORDER BY id DESC
+             LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
+        $stmt->execute($params);
+
+        return ['items' => $stmt->fetchAll(), 'total' => $total];
+    }
+
     public function findOwned(int $id, int $userId): ?array
     {
         $stmt = $this->pdo->prepare(

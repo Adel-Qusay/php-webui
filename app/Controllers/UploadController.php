@@ -27,8 +27,19 @@ final class UploadController
             return;
         }
 
-        $items = $this->attachmentModel->listForUser((int) $user['id'], 100);
-        Response::json(['ok' => true, 'items' => $items]);
+        $limit = isset($_GET['limit']) ? max(1, min(100, (int) $_GET['limit'])) : 25;
+        $offset = isset($_GET['offset']) ? max(0, (int) $_GET['offset']) : 0;
+        $q = isset($_GET['q']) ? mb_substr(trim((string) $_GET['q']), 0, 120, 'UTF-8') : '';
+
+        $res = $this->attachmentModel->listForUserPaged((int) $user['id'], $limit, $offset, $q);
+
+        Response::json([
+            'ok' => true,
+            'items' => $res['items'],
+            'total' => $res['total'],
+            'limit' => $limit,
+            'offset' => $offset,
+        ]);
     }
 
     public function upload(): void

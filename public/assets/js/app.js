@@ -47,8 +47,10 @@
         guest: Boolean(boot.guest),
         guestQuota: boot.guestQuota || null,
         loginUrl: boot.loginUrl || '',
-        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [] },
+        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [], docQuery: '', docPage: 0, preview: { docId: 0, offset: 0, limit: 10, q: '', total: 0, title: '' } },
         selectedKbIds: [],
+        adminUsers: { offset: 0, limit: 25, q: '', total: 0 },
+        library: { offset: 0, limit: 25, q: '', total: 0 },
     };
 
     if (state.guest) {
@@ -140,8 +142,17 @@
         adminNewApiKeyBox: document.getElementById('adminNewApiKeyBox'),
         adminNewApiKeyValue: document.getElementById('adminNewApiKeyValue'),
         savePlatformBtn: document.getElementById('savePlatformBtn'),
+        adminUsersList: document.getElementById('adminUsersList'),
+        adminUserSearchInput: document.getElementById('adminUserSearchInput'),
+        adminUsersMeta: document.getElementById('adminUsersMeta'),
+        adminUsersPrev: document.getElementById('adminUsersPrev'),
+        adminUsersNext: document.getElementById('adminUsersNext'),
         libraryModalEl: document.getElementById('libraryModal'),
         libraryListBody: document.getElementById('libraryListBody'),
+        librarySearchInput: document.getElementById('librarySearchInput'),
+        libraryMeta: document.getElementById('libraryMeta'),
+        libraryPrev: document.getElementById('libraryPrev'),
+        libraryNext: document.getElementById('libraryNext'),
         knowledgeBtn: document.getElementById('knowledgeBtn'),
         knowledgeModalEl: document.getElementById('knowledgeModal'),
         kbList: document.getElementById('kbList'),
@@ -156,6 +167,18 @@
         kbFileInput: document.getElementById('kbFileInput'),
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
+        kbDocSearch: document.getElementById('kbDocSearch'),
+        kbDocMeta: document.getElementById('kbDocMeta'),
+        kbDocsPrev: document.getElementById('kbDocsPrev'),
+        kbDocsNext: document.getElementById('kbDocsNext'),
+        kbPreviewModalEl: document.getElementById('kbPreviewModal'),
+        kbPreviewTitle: document.getElementById('kbPreviewTitle'),
+        kbPreviewMeta: document.getElementById('kbPreviewMeta'),
+        kbPreviewSearch: document.getElementById('kbPreviewSearch'),
+        kbPreviewCount: document.getElementById('kbPreviewCount'),
+        kbPreviewList: document.getElementById('kbPreviewList'),
+        kbPreviewPrev: document.getElementById('kbPreviewPrev'),
+        kbPreviewNext: document.getElementById('kbPreviewNext'),
         ragEnabledInput: document.getElementById('ragEnabledInput'),
         ragStrictInput: document.getElementById('ragStrictInput'),
         ragEmbedProvider: document.getElementById('ragEmbedProvider'),
@@ -183,6 +206,9 @@
         : null;
     const knowledgeModal = el.knowledgeModalEl && typeof bootstrap !== 'undefined'
         ? new bootstrap.Modal(el.knowledgeModalEl)
+        : null;
+    const kbPreviewModal = el.kbPreviewModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(el.kbPreviewModalEl)
         : null;
 
     if (typeof alertify !== 'undefined') {
@@ -479,6 +505,16 @@
     // =========================================================================
     // Conversations Sidebar
     // =========================================================================
+    function sortConversations() {
+        state.conversations.sort((a, b) => {
+            const pinned = Number(b.is_pinned || 0) - Number(a.is_pinned || 0);
+            if (pinned !== 0) return pinned;
+            const updated = String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+            if (updated !== 0) return updated;
+            return Number(b.id) - Number(a.id);
+        });
+    }
+
     function renderConversationsList() {
         if (!el.chatList) return;
         el.chatList.innerHTML = '';
@@ -491,7 +527,7 @@
         } else {
             state.conversations.forEach((conv) => {
                 const row = document.createElement('div');
-                row.className = `ec-chat-item${Number(conv.id) === Number(state.activeConversationId) ? ' is-active' : ''}`;
+                row.className = `ec-chat-item${Number(conv.id) === Number(state.activeConversationId) ? ' is-active' : ''}${Number(conv.is_pinned) ? ' is-pinned' : ''}`;
 
                 const titleSpan = document.createElement('span');
                 titleSpan.className = 'ec-chat-item-title';
@@ -500,6 +536,26 @@
 
                 const actions = document.createElement('div');
                 actions.className = 'ec-chat-item-actions';
+
+                const pinBtn = document.createElement('button');
+                pinBtn.type = 'button';
+                pinBtn.className = 'ec-chat-action-btn';
+                pinBtn.title = Number(conv.is_pinned) ? t('unpin', 'Unpin') : t('pin', 'Pin');
+                pinBtn.innerHTML = Number(conv.is_pinned) ? '<i class="bi bi-pin-angle-fill"></i>' : '<i class="bi bi-pin-angle"></i>';
+                pinBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    try {
+                        const data = await apiFetch(`/api/conversations/${conv.id}/pin`, {
+                            method: 'POST',
+                            body: JSON.stringify({ pinned: !Number(conv.is_pinned) }),
+                        });
+                        conv.is_pinned = data.pinned ? 1 : 0;
+                        sortConversations();
+                        renderConversationsList();
+                    } catch (err) {
+                        alertify.error(err.message);
+                    }
+                });
 
                 const exportBtn = document.createElement('button');
                 exportBtn.type = 'button';
@@ -531,6 +587,7 @@
                     confirmDeleteConversation(conv);
                 });
 
+                actions.appendChild(pinBtn);
                 actions.appendChild(exportBtn);
                 actions.appendChild(renameBtn);
                 actions.appendChild(delBtn);
@@ -727,23 +784,43 @@
             wrapper.appendChild(body);
 
             if (!msg.isStreaming && Array.isArray(msg.sources) && msg.sources.length) {
-                const sourceWrap = document.createElement('div');
-                sourceWrap.className = 'ec-msg-sources';
-                msg.sources.forEach((source) => {
-                    const chip = document.createElement('a');
-                    chip.className = 'ec-source-chip';
-                    chip.href = apiUrl(`/api/knowledge/documents/${source.document_id}/file`);
-                    chip.target = '_blank';
-                    chip.rel = 'noopener noreferrer';
-                    const icon = document.createElement('i');
-                    icon.className = 'bi bi-file-earmark-text';
-                    const text = document.createElement('span');
+                const refs = document.createElement('div');
+                refs.className = 'ec-msg-references';
+
+                const title = document.createElement('div');
+                title.className = 'ec-ref-title';
+                title.textContent = t('sources', 'Sources');
+                refs.appendChild(title);
+
+                const list = document.createElement('ol');
+                list.className = 'ec-ref-list';
+
+                msg.sources.forEach((source, index) => {
+                    const item = document.createElement('li');
+                    const link = document.createElement('a');
+                    link.href = apiUrl(`/api/knowledge/documents/${source.document_id}/file`);
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+
+                    const name = document.createElement('span');
+                    name.className = 'ec-ref-name';
                     const page = Number(source.page || 0);
-                    text.textContent = `${source.name || 'document'}${page > 0 ? ' · p.' + page : ''}`;
-                    chip.append(icon, text);
-                    sourceWrap.appendChild(chip);
+                    name.textContent = `[${index + 1}] ${source.name || 'document'}` + (page > 0 ? ` — ${t('page', 'Page')} ${page}` : '');
+
+                    link.appendChild(name);
+                    if (source.snippet) {
+                        const snippet = document.createElement('div');
+                        snippet.className = 'ec-ref-snippet';
+                        snippet.textContent = String(source.snippet);
+                        link.appendChild(snippet);
+                    }
+
+                    item.appendChild(link);
+                    list.appendChild(item);
                 });
-                wrapper.appendChild(sourceWrap);
+
+                refs.appendChild(list);
+                wrapper.appendChild(refs);
             }
 
             if (!msg.isStreaming) {
@@ -1218,6 +1295,7 @@
             row.append(name, meta);
             row.addEventListener('click', () => {
                 state.knowledge.activeId = Number(base.id);
+                state.knowledge.docPage = 0;
                 renderKnowledge();
             });
             el.kbList.appendChild(row);
@@ -1251,35 +1329,87 @@
         if (!el.kbDocsList) return;
         el.kbDocsList.innerHTML = '';
 
-        if (!base) return;
+        if (!base) {
+            if (el.kbDocMeta) el.kbDocMeta.textContent = '';
+            return;
+        }
 
-        const docs = Array.isArray(base.documents) ? base.documents : [];
-        if (!docs.length) {
+        const q = state.knowledge.docQuery.toLowerCase();
+        const all = (Array.isArray(base.documents) ? base.documents : []).filter((doc) => {
+            if (!q) return true;
+            return String(doc.original_name || '').toLowerCase().includes(q);
+        });
+
+        const pageSize = 8;
+        const pages = Math.max(1, Math.ceil(all.length / pageSize));
+        if (state.knowledge.docPage >= pages) state.knowledge.docPage = pages - 1;
+        const page = Math.max(0, state.knowledge.docPage);
+        const slice = all.slice(page * pageSize, page * pageSize + pageSize);
+
+        if (el.kbDocMeta) {
+            const from = all.length ? page * pageSize + 1 : 0;
+            el.kbDocMeta.textContent = `${from}–${page * pageSize + slice.length} / ${all.length}`;
+        }
+        if (el.kbDocsPrev) el.kbDocsPrev.disabled = page <= 0;
+        if (el.kbDocsNext) el.kbDocsNext.disabled = page >= pages - 1;
+
+        if (!slice.length) {
             const empty = document.createElement('div');
             empty.className = 'small text-secondary px-2 py-2';
-            empty.textContent = t('knowledge_empty', 'No documents yet');
+            empty.textContent = all.length ? t('no_results', 'No results') : t('knowledge_empty', 'No documents yet');
             el.kbDocsList.appendChild(empty);
             return;
         }
 
-        docs.forEach((doc) => {
-            const row = document.createElement('div');
-            row.className = 'ec-setting-row';
+        const wrap = document.createElement('div');
+        wrap.className = 'ec-table-wrap';
+        const table = document.createElement('table');
+        table.className = 'ec-table';
+        table.innerHTML = `
+            <thead><tr>
+                <th>${R.escapeHtml(t('name', 'Name'))}</th>
+                <th>${R.escapeHtml(t('status', 'Status'))}</th>
+                <th>${R.escapeHtml(t('page', 'Page'))}</th>
+                <th>${R.escapeHtml(t('chunks', 'Chunks'))}</th>
+                <th></th>
+            </tr></thead>
+        `;
 
-            const info = document.createElement('div');
-            info.className = 'min-w-0';
-            const name = document.createElement('div');
-            name.className = 'ec-setting-name text-truncate';
-            name.textContent = doc.original_name || 'document';
-            const desc = document.createElement('div');
-            desc.className = 'ec-setting-desc text-truncate';
-            const pages = Number(doc.pages || 0);
-            const chunks = Number(doc.chunks_count || 0);
-            desc.textContent = `${statusLabel(doc.status)} · ${pages} pp · ${chunks} chunks` + (doc.error ? ` · ${doc.error}` : '');
-            info.append(name, desc);
+        const tbody = document.createElement('tbody');
+        slice.forEach((doc) => {
+            const tr = document.createElement('tr');
 
+            const nameTd = document.createElement('td');
+            nameTd.className = 'ec-table-main';
+            nameTd.title = String(doc.original_name || '');
+            nameTd.textContent = String(doc.original_name || 'document');
+            nameTd.dataset.label = t('name', 'Name');
+
+            const statusTd = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = 'ec-role-pill';
+            badge.textContent = statusLabel(doc.status);
+            statusTd.appendChild(badge);
+            statusTd.dataset.label = t('status', 'Status');
+
+            const pagesTd = document.createElement('td');
+            pagesTd.textContent = String(Number(doc.pages || 0));
+            pagesTd.dataset.label = t('page', 'Page');
+
+            const chunksTd = document.createElement('td');
+            chunksTd.textContent = String(Number(doc.chunks_count || 0));
+            chunksTd.dataset.label = t('chunks', 'Chunks');
+
+            const actionsTd = document.createElement('td');
             const actions = document.createElement('div');
-            actions.className = 'd-flex gap-1 flex-shrink-0';
+            actions.className = 'ec-table-actions';
+
+            const previewBtn = document.createElement('button');
+            previewBtn.type = 'button';
+            previewBtn.className = 'ec-icon-btn';
+            previewBtn.title = t('view_content', 'View content');
+            previewBtn.innerHTML = '<i class="bi bi-eye"></i>';
+            previewBtn.addEventListener('click', () => openKbPreview(doc));
 
             const openBtn = document.createElement('button');
             openBtn.type = 'button';
@@ -1304,10 +1434,79 @@
             delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
             delBtn.addEventListener('click', () => deleteKnowledgeDocument(doc.id));
 
-            actions.append(openBtn, reindexBtn, delBtn);
-            row.append(info, actions);
-            el.kbDocsList.appendChild(row);
+            actions.append(previewBtn, openBtn, reindexBtn, delBtn);
+            actionsTd.appendChild(actions);
+            actionsTd.dataset.label = '';
+
+            tr.append(nameTd, statusTd, pagesTd, chunksTd, actionsTd);
+            tbody.appendChild(tr);
         });
+
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        el.kbDocsList.appendChild(wrap);
+    }
+
+    function openKbPreview(doc) {
+        if (!kbPreviewModal) return;
+        state.knowledge.preview = {
+            docId: Number(doc.id),
+            offset: 0,
+            limit: 10,
+            q: '',
+            total: Number(doc.chunks_count || 0),
+            title: String(doc.original_name || ''),
+        };
+        if (el.kbPreviewTitle) el.kbPreviewTitle.textContent = String(doc.original_name || '');
+        if (el.kbPreviewMeta) {
+            el.kbPreviewMeta.textContent = `${statusLabel(doc.status)} · ${Number(doc.pages || 0)} ${t('page', 'Page')} · ${Number(doc.chunks_count || 0)} ${t('chunks', 'Chunks')}` + (doc.error ? ` · ${doc.error}` : '');
+        }
+        if (el.kbPreviewSearch) el.kbPreviewSearch.value = '';
+        kbPreviewModal.show();
+        loadKbPreview();
+    }
+
+    async function loadKbPreview() {
+        const s = state.knowledge.preview;
+        if (!s.docId || !el.kbPreviewList) return;
+        el.kbPreviewList.innerHTML = '<div class="small text-secondary">...</div>';
+        try {
+            const data = await apiFetch(`/api/knowledge/documents/${s.docId}/preview?offset=${s.offset}&limit=${s.limit}&q=${encodeURIComponent(s.q)}`);
+            s.total = Number(data.total || 0);
+
+            if (el.kbPreviewCount) {
+                el.kbPreviewCount.textContent = `${s.total} ${t('chunks', 'Chunks')}`;
+            }
+            if (el.kbPreviewPrev) el.kbPreviewPrev.disabled = s.offset <= 0;
+            if (el.kbPreviewNext) el.kbPreviewNext.disabled = s.offset + s.limit >= s.total;
+
+            el.kbPreviewList.innerHTML = '';
+            const chunks = Array.isArray(data.chunks) ? data.chunks : [];
+            if (!chunks.length) {
+                const empty = document.createElement('div');
+                empty.className = 'small text-secondary px-2 py-2';
+                empty.textContent = t('no_results', 'No results');
+                el.kbPreviewList.appendChild(empty);
+                return;
+            }
+
+            chunks.forEach((chunk) => {
+                const card = document.createElement('div');
+                card.className = 'ec-provider-card mb-2';
+                const head = document.createElement('div');
+                head.className = 'small text-secondary mb-1';
+                head.textContent = `#${Number(chunk.chunk_index || 0) + 1} · ${t('page', 'Page')} ${Number(chunk.page || 0)} · ${Number(chunk.tokens || 0)} tok`;
+                const body = document.createElement('div');
+                body.className = 'ec-ref-snippet';
+                body.style.webkitLineClamp = 'unset';
+                body.style.display = 'block';
+                body.textContent = String(chunk.content || '');
+                card.append(head, body);
+                el.kbPreviewList.appendChild(card);
+            });
+        } catch (err) {
+            el.kbPreviewList.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
+        }
     }
 
     async function reindexDocument(id) {
@@ -1360,8 +1559,17 @@
             if (el.ragMaxPages) el.ragMaxPages.value = String(s.max_pages || 200);
             if (el.ragOcrStrategy) el.ragOcrStrategy.textContent = s.ocr_strategy || '';
 
-            fillProviderSelect(el.ragEmbedProvider, s.providers || [], s.embedding_provider_id);
-            fillProviderSelect(el.ragOcrProvider, s.providers || [], s.ocr_provider_id);
+            const providers = Array.isArray(s.providers) ? s.providers : [];
+            fillProviderSelect(
+                el.ragEmbedProvider,
+                providers.filter((p) => (p.capabilities || []).includes('embedding')),
+                s.embedding_provider_id
+            );
+            fillProviderSelect(
+                el.ragOcrProvider,
+                providers.filter((p) => (p.capabilities || []).includes('ocr')),
+                s.ocr_provider_id
+            );
         } catch {
             // Admin settings are optional for non-admin users.
         }
@@ -1469,43 +1677,103 @@
 
     async function openLibrary() {
         if (!libraryModal || !el.libraryListBody) return;
-        el.libraryListBody.innerHTML = '<div class="text-secondary small">...</div>';
+        state.library.offset = 0;
+        state.library.q = '';
+        if (el.librarySearchInput) el.librarySearchInput.value = '';
         libraryModal.show();
+        loadLibrary();
+    }
+
+    async function loadLibrary() {
+        if (!el.libraryListBody) return;
+        el.libraryListBody.innerHTML = '<div class="text-secondary small">...</div>';
+
+        const limit = state.library.limit;
+        const offset = state.library.offset;
+        const q = state.library.q;
+
         try {
-            const data = await apiFetch('/api/library');
-            const items = data.items || [];
-            if (items.length === 0) {
+            const data = await apiFetch(`/api/library?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`);
+            const items = Array.isArray(data.items) ? data.items : [];
+            state.library.total = Number(data.total || 0);
+
+            if (el.libraryMeta) {
+                const from = items.length ? offset + 1 : 0;
+                el.libraryMeta.textContent = `${from}–${offset + items.length} / ${state.library.total}`;
+            }
+            if (el.libraryPrev) el.libraryPrev.disabled = offset <= 0;
+            if (el.libraryNext) el.libraryNext.disabled = offset + limit >= state.library.total;
+
+            el.libraryListBody.innerHTML = '';
+            if (!items.length) {
                 el.libraryListBody.innerHTML = `<div class="text-secondary small py-3">${R.escapeHtml(t('library_empty', 'No uploaded files yet.'))}</div>`;
                 return;
             }
-            const list = document.createElement('div');
-            list.className = 'ec-setting-group';
+
+            const wrap = document.createElement('div');
+            wrap.className = 'ec-table-wrap';
+            const table = document.createElement('table');
+            table.className = 'ec-table';
+            table.innerHTML = `
+                <thead><tr>
+                    <th>${R.escapeHtml(t('name', 'Name'))}</th>
+                    <th>${R.escapeHtml(t('type', 'Type'))}</th>
+                    <th>${R.escapeHtml(t('size', 'Size'))}</th>
+                    <th>${R.escapeHtml(t('created', 'Created'))}</th>
+                    <th></th>
+                </tr></thead>
+            `;
+
+            const tbody = document.createElement('tbody');
             items.forEach((item) => {
-                const row = document.createElement('div');
-                row.className = 'ec-setting-row';
+                const tr = document.createElement('tr');
                 const kb = Math.max(1, Math.round(Number(item.size_bytes || 0) / 1024));
-                row.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="ec-setting-name text-truncate">${R.escapeHtml(item.original_name)}</div>
-                        <div class="ec-setting-desc">${R.escapeHtml(item.mime_type)} · ${kb} KB</div>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <a class="btn btn-sm ec-btn-outline" href="${apiUrl(`/api/uploads/${item.id}`)}" target="_blank" rel="noopener noreferrer">
-                            <i class="bi bi-download"></i>
-                        </a>
-                        <button type="button" class="btn btn-sm ec-btn-outline" data-del-att="${item.id}">
-                            <i class="bi bi-trash3"></i>
-                        </button>
-                    </div>
-                `;
-                row.querySelector('[data-del-att]')?.addEventListener('click', () => {
+
+                const nameTd = document.createElement('td');
+                nameTd.className = 'ec-table-main';
+                nameTd.title = String(item.original_name || '');
+                nameTd.textContent = String(item.original_name || '');
+                nameTd.dataset.label = t('name', 'Name');
+
+                const typeTd = document.createElement('td');
+                typeTd.className = 'ec-table-muted';
+                typeTd.textContent = String(item.mime_type || '');
+                typeTd.dataset.label = t('type', 'Type');
+
+                const sizeTd = document.createElement('td');
+                sizeTd.textContent = `${kb} KB`;
+                sizeTd.dataset.label = t('size', 'Size');
+
+                const dateTd = document.createElement('td');
+                dateTd.className = 'ec-table-muted';
+                dateTd.textContent = String(item.created_at || '');
+                dateTd.dataset.label = t('created', 'Created');
+
+                const actionsTd = document.createElement('td');
+                const actions = document.createElement('div');
+                actions.className = 'ec-table-actions';
+
+                const dl = document.createElement('a');
+                dl.className = 'ec-icon-btn';
+                dl.href = apiUrl(`/api/uploads/${item.id}`);
+                dl.target = '_blank';
+                dl.rel = 'noopener noreferrer';
+                dl.title = t('download', 'Download');
+                dl.innerHTML = '<i class="bi bi-download"></i>';
+
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'ec-icon-btn';
+                del.title = t('delete', 'Delete');
+                del.innerHTML = '<i class="bi bi-trash3"></i>';
+                del.addEventListener('click', () => {
                     alertify.confirm(
                         t('delete', 'Delete'),
                         t('confirm_delete_file', 'Delete this file?'),
                         async () => {
                             try {
                                 await apiFetch(`/api/uploads/${item.id}`, { method: 'DELETE' });
-                                row.remove();
+                                await loadLibrary();
                                 alertify.success(t('deleted_success', 'Deleted'));
                             } catch (err) {
                                 alertify.error(err.message);
@@ -1514,10 +1782,16 @@
                         () => {}
                     );
                 });
-                list.appendChild(row);
+
+                actions.append(dl, del);
+                actionsTd.appendChild(actions);
+                tr.append(nameTd, typeTd, sizeTd, dateTd, actionsTd);
+                tbody.appendChild(tr);
             });
-            el.libraryListBody.innerHTML = '';
-            el.libraryListBody.appendChild(list);
+
+            table.appendChild(tbody);
+            wrap.appendChild(table);
+            el.libraryListBody.appendChild(wrap);
         } catch (err) {
             el.libraryListBody.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
         }
@@ -1534,7 +1808,8 @@
             pane.classList.toggle('d-none', pane.dataset.settingsPane !== tabKey);
         });
         if (el.settingsPaneTitle) {
-            el.settingsPaneTitle.textContent = t(tabKey, tabKey);
+            const titleKey = tabKey === 'api' ? 'api_and_rules' : tabKey;
+            el.settingsPaneTitle.textContent = t(titleKey, tabKey);
         }
         if (tabKey === 'statistics') {
             loadStats();
@@ -1542,7 +1817,10 @@
         if (tabKey === 'embeddings_ocr' && state.user?.role === 'admin') {
             loadKnowledgeSettings();
         }
-        if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
+        if (tabKey === 'users' && state.user?.role === 'admin') {
+            loadAdminUsers(true);
+        }
+        if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform' || tabKey === 'api') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
             loadAdminConfig();
         }
     }
@@ -1698,6 +1976,7 @@
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="d-flex align-items-center gap-2">
                     <strong class="small">${R.escapeHtml(p.name || t('add_provider', 'Custom Provider'))}</strong>
+                    ${(p.capabilities || ['chat']).map((cap) => `<span class="ec-role-pill">${R.escapeHtml(cap)}</span>`).join(' ')}
                     ${p.has_key ? `<span class="ec-role-pill">${R.escapeHtml(p.masked_key)}</span>` : ''}
                 </div>
                 <div class="form-check form-switch m-0">
@@ -1734,6 +2013,14 @@
                     <label class="ec-label">${R.escapeHtml(t('models_list', 'Models'))}</label>
                     <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="models" value="${R.escapeHtml((p.models || []).join(', '))}">
                 </div>
+                <div class="col-12">
+                    <label class="ec-label">Capabilities</label>
+                    <div class="d-flex gap-3 flex-wrap small">
+                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="chat" ${(p.capabilities || ['chat']).includes('chat') ? 'checked' : ''}> Chat</label>
+                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="embedding" ${(p.capabilities || []).includes('embedding') ? 'checked' : ''}> Embeddings</label>
+                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="ocr" ${(p.capabilities || []).includes('ocr') ? 'checked' : ''}> OCR</label>
+                    </div>
+                </div>
             </div>
             <div class="d-flex justify-content-end gap-2 mt-3">
                 ${!isNew ? `<button type="button" class="btn btn-sm ec-btn-outline" data-action="test">${R.escapeHtml(t('test_connection', 'Test'))}</button>` : ''}
@@ -1756,6 +2043,7 @@
                     timeout_seconds: Number(getVal('timeout_seconds').value || 60),
                     models: getVal('models').value,
                     is_active: getVal('is_active').checked,
+                    capabilities: Array.from(card.querySelectorAll('[data-cap]:checked')).map((el) => el.dataset.cap),
                 };
                 const data = await apiFetch('/api/admin/providers', {
                     method: 'POST',
@@ -1814,7 +2102,7 @@
             card.dataset.modeKey = m.mode_key;
 
             const providerOpts = [`<option value="">—</option>`]
-                .concat(state.adminProviders.map((p) => `<option value="${p.id}" ${Number(m.provider_id) === Number(p.id) ? 'selected' : ''}>${R.escapeHtml(p.name)}</option>`))
+                .concat(state.adminProviders.filter((p) => (p.capabilities || ['chat']).includes('chat')).map((p) => `<option value="${p.id}" ${Number(m.provider_id) === Number(p.id) ? 'selected' : ''}>${R.escapeHtml(p.name)}</option>`))
                 .join('');
 
             card.innerHTML = `
@@ -2034,7 +2322,75 @@
             );
         });
 
+        let kbDocSearchTimer = null;
+        el.kbDocSearch?.addEventListener('input', () => {
+            state.knowledge.docQuery = el.kbDocSearch.value.trim();
+            state.knowledge.docPage = 0;
+            clearTimeout(kbDocSearchTimer);
+            kbDocSearchTimer = setTimeout(() => renderKnowledge(), 250);
+        });
+        el.kbDocsPrev?.addEventListener('click', () => {
+            state.knowledge.docPage = Math.max(0, state.knowledge.docPage - 1);
+            renderKnowledge();
+        });
+        el.kbDocsNext?.addEventListener('click', () => {
+            state.knowledge.docPage += 1;
+            renderKnowledge();
+        });
+
+        let kbPreviewTimer = null;
+        el.kbPreviewSearch?.addEventListener('input', () => {
+            state.knowledge.preview.q = el.kbPreviewSearch.value.trim();
+            state.knowledge.preview.offset = 0;
+            clearTimeout(kbPreviewTimer);
+            kbPreviewTimer = setTimeout(() => loadKbPreview(), 300);
+        });
+        el.kbPreviewPrev?.addEventListener('click', () => {
+            state.knowledge.preview.offset = Math.max(0, state.knowledge.preview.offset - state.knowledge.preview.limit);
+            loadKbPreview();
+        });
+        el.kbPreviewNext?.addEventListener('click', () => {
+            const s = state.knowledge.preview;
+            if (s.offset + s.limit >= s.total) return;
+            s.offset += s.limit;
+            loadKbPreview();
+        });
+
+        let librarySearchTimer = null;
+        el.librarySearchInput?.addEventListener('input', () => {
+            state.library.q = el.librarySearchInput.value.trim();
+            state.library.offset = 0;
+            clearTimeout(librarySearchTimer);
+            librarySearchTimer = setTimeout(() => loadLibrary(), 300);
+        });
+        el.libraryPrev?.addEventListener('click', () => {
+            state.library.offset = Math.max(0, state.library.offset - state.library.limit);
+            loadLibrary();
+        });
+        el.libraryNext?.addEventListener('click', () => {
+            if (state.library.offset + state.library.limit >= state.library.total) return;
+            state.library.offset += state.library.limit;
+            loadLibrary();
+        });
+
         el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
+
+        let adminUserSearchTimer = null;
+        el.adminUserSearchInput?.addEventListener('input', () => {
+            const value = el.adminUserSearchInput.value.trim();
+            state.adminUsers.q = value;
+            clearTimeout(adminUserSearchTimer);
+            adminUserSearchTimer = setTimeout(() => loadAdminUsers(true), 300);
+        });
+        el.adminUsersPrev?.addEventListener('click', () => {
+            state.adminUsers.offset = Math.max(0, state.adminUsers.offset - state.adminUsers.limit);
+            loadAdminUsers();
+        });
+        el.adminUsersNext?.addEventListener('click', () => {
+            if (state.adminUsers.offset + state.adminUsers.limit >= state.adminUsers.total) return;
+            state.adminUsers.offset += state.adminUsers.limit;
+            loadAdminUsers();
+        });
 
         el.ragEmbedProvider?.addEventListener('change', () => {
             const provider = state.knowledge.ragProviders.find((p) => Number(p.id) === Number(el.ragEmbedProvider.value));
@@ -2235,6 +2591,9 @@
                     guest_chat_enabled: Boolean(el.adminGuestEnabled?.checked),
                     guest_daily_messages: Number(el.adminGuestLimit?.value || 0),
                     guest_mode_key: el.adminGuestMode?.value || 'fast',
+                    show_token_counter: Boolean(el.adminShowTokenCounter?.checked),
+                    allow_registration: Boolean(document.getElementById('adminAllowRegistration')?.checked),
+                    daily_token_limit: Number(document.getElementById('adminDailyTokenLimit')?.value || 0),
                 };
                 const data = await apiFetch('/api/admin/platform', {
                     method: 'PUT',
@@ -2282,10 +2641,7 @@
             try {
                 const payload = {
                     global_system_prompt: el.adminGlobalSystemPrompt?.value || '',
-                    show_token_counter: Boolean(el.adminShowTokenCounter?.checked),
                     external_api_enabled: Boolean(el.adminExternalApiEnabled?.checked),
-                    allow_registration: Boolean(document.getElementById('adminAllowRegistration')?.checked),
-                    daily_token_limit: Number(document.getElementById('adminDailyTokenLimit')?.value || 0),
                 };
                 const data = await apiFetch('/api/admin/platform', {
                     method: 'PUT',
@@ -2356,44 +2712,135 @@
         }
     }
 
-    async function loadAdminUsers() {
+    async function loadAdminUsers(reset = false) {
         const listEl = document.getElementById('adminUsersList');
         if (!listEl) return;
+
+        if (reset) {
+            state.adminUsers.offset = 0;
+        }
+
+        const limit = state.adminUsers.limit;
+        const offset = state.adminUsers.offset;
+        const q = state.adminUsers.q;
+
         try {
-            const data = await apiFetch('/api/admin/users');
+            const data = await apiFetch(`/api/admin/users?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`);
+            const users = Array.isArray(data.users) ? data.users : [];
+            state.adminUsers.total = Number(data.total || 0);
+
             listEl.innerHTML = '';
-            (data.users || []).forEach((u) => {
-                const row = document.createElement('div');
-                row.className = 'ec-setting-row';
+
+            const wrap = document.createElement('div');
+            wrap.className = 'ec-table-wrap';
+            const table = document.createElement('table');
+            table.className = 'ec-table';
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>${R.escapeHtml(t('name', 'Name'))}</th>
+                        <th>${R.escapeHtml(t('email', 'Email'))}</th>
+                        <th>${R.escapeHtml(t('role', 'Role'))}</th>
+                        <th>${R.escapeHtml(t('enabled', 'Active'))}</th>
+                        <th>${R.escapeHtml(t('created', 'Created'))}</th>
+                    </tr>
+                </thead>
+            `;
+
+            const tbody = document.createElement('tbody');
+            users.forEach((u) => {
                 const isSelf = Number(u.id) === Number(state.user?.id);
-                row.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="ec-setting-name text-truncate">${R.escapeHtml(u.name)} <span class="ec-role-pill">${R.escapeHtml(u.role)}</span></div>
-                        <div class="ec-setting-desc text-truncate">${R.escapeHtml(u.email)}</div>
-                    </div>
-                    <div class="form-check form-switch m-0">
-                        <input class="form-check-input" type="checkbox" ${Number(u.is_active) ? 'checked' : ''} ${isSelf ? 'disabled' : ''}>
-                    </div>
-                `;
-                const toggle = row.querySelector('input');
-                if (toggle && !isSelf) {
-                    toggle.addEventListener('change', async () => {
-                        try {
-                            await apiFetch(`/api/admin/users/${u.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ is_active: toggle.checked, role: u.role }),
-                            });
-                            alertify.success(t('saved_success', 'Saved'));
-                        } catch (err) {
-                            toggle.checked = !toggle.checked;
-                            alertify.error(err.message);
-                        }
-                    });
-                }
-                listEl.appendChild(row);
+                const tr = document.createElement('tr');
+
+                const idTd = document.createElement('td');
+                idTd.textContent = String(u.id);
+                idTd.dataset.label = '#';
+
+                const nameTd = document.createElement('td');
+                nameTd.className = 'ec-table-main';
+                nameTd.textContent = String(u.name || '');
+                nameTd.dataset.label = t('name', 'Name');
+
+                const emailTd = document.createElement('td');
+                emailTd.className = 'ec-table-muted';
+                emailTd.textContent = String(u.email || '');
+                emailTd.dataset.label = t('email', 'Email');
+
+                const roleTd = document.createElement('td');
+                const roleSelect = document.createElement('select');
+                roleSelect.className = 'form-select form-select-sm ec-select-compact';
+                roleSelect.disabled = isSelf;
+                ['user', 'admin'].forEach((role) => {
+                    const opt = document.createElement('option');
+                    opt.value = role;
+                    opt.textContent = role;
+                    if (role === u.role) opt.selected = true;
+                    roleSelect.appendChild(opt);
+                });
+                roleSelect.addEventListener('change', async () => {
+                    try {
+                        await apiFetch(`/api/admin/users/${u.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ is_active: Number(u.is_active) === 1, role: roleSelect.value }),
+                        });
+                        u.role = roleSelect.value;
+                        alertify.success(t('saved_success', 'Saved'));
+                    } catch (err) {
+                        roleSelect.value = u.role;
+                        alertify.error(err.message);
+                    }
+                });
+                roleTd.appendChild(roleSelect);
+                roleTd.dataset.label = t('role', 'Role');
+
+                const activeTd = document.createElement('td');
+                const switchWrap = document.createElement('div');
+                switchWrap.className = 'form-check form-switch m-0';
+                const toggle = document.createElement('input');
+                toggle.type = 'checkbox';
+                toggle.className = 'form-check-input';
+                toggle.checked = Number(u.is_active) === 1;
+                toggle.disabled = isSelf;
+                toggle.addEventListener('change', async () => {
+                    try {
+                        await apiFetch(`/api/admin/users/${u.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ is_active: toggle.checked, role: u.role }),
+                        });
+                        u.is_active = toggle.checked ? 1 : 0;
+                        alertify.success(t('saved_success', 'Saved'));
+                    } catch (err) {
+                        toggle.checked = !toggle.checked;
+                        alertify.error(err.message);
+                    }
+                });
+                switchWrap.appendChild(toggle);
+                activeTd.appendChild(switchWrap);
+                activeTd.dataset.label = t('enabled', 'Active');
+
+                const createdTd = document.createElement('td');
+                createdTd.className = 'ec-table-muted';
+                createdTd.textContent = String(u.created_at || '');
+                createdTd.dataset.label = t('created', 'Created');
+
+                tr.append(idTd, nameTd, emailTd, roleTd, activeTd, createdTd);
+                tbody.appendChild(tr);
             });
-        } catch {
-            // ignore
+
+            table.appendChild(tbody);
+            wrap.appendChild(table);
+            listEl.appendChild(wrap);
+
+            if (el.adminUsersMeta) {
+                const from = users.length ? offset + 1 : 0;
+                const to = offset + users.length;
+                el.adminUsersMeta.textContent = `${from}–${to} / ${state.adminUsers.total}`;
+            }
+            if (el.adminUsersPrev) el.adminUsersPrev.disabled = offset <= 0;
+            if (el.adminUsersNext) el.adminUsersNext.disabled = offset + limit >= state.adminUsers.total;
+        } catch (err) {
+            listEl.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
         }
     }
 

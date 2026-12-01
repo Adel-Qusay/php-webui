@@ -19,10 +19,10 @@ final class ConversationModel
 
         if ($search !== '') {
             $stmt = $this->pdo->prepare(
-                'SELECT id, title, mode_key, provider_id, model_name, is_private, created_at, updated_at
+                'SELECT id, title, mode_key, provider_id, model_name, is_private, is_pinned, created_at, updated_at
                  FROM conversations
                  WHERE user_id = :uid AND title LIKE :q
-                 ORDER BY updated_at DESC, id DESC
+                 ORDER BY is_pinned DESC, updated_at DESC, id DESC
                  LIMIT :lim OFFSET :off'
             );
             $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
@@ -42,10 +42,10 @@ final class ConversationModel
             $total = (int) $countStmt->fetchColumn();
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT id, title, mode_key, provider_id, model_name, is_private, created_at, updated_at
+                'SELECT id, title, mode_key, provider_id, model_name, is_private, is_pinned, created_at, updated_at
                  FROM conversations
                  WHERE user_id = :uid
-                 ORDER BY updated_at DESC, id DESC
+                 ORDER BY is_pinned DESC, updated_at DESC, id DESC
                  LIMIT :lim OFFSET :off'
             );
             $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
@@ -65,12 +65,26 @@ final class ConversationModel
     public function findOwned(int $conversationId, int $userId): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, user_id, title, mode_key, provider_id, model_name, is_private, created_at, updated_at
+            'SELECT id, user_id, title, mode_key, provider_id, model_name, is_private, is_pinned, created_at, updated_at
              FROM conversations WHERE id = :id AND user_id = :uid LIMIT 1'
         );
         $stmt->execute([':id' => $conversationId, ':uid' => $userId]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    public function setPinnedOwned(int $conversationId, int $userId, bool $pinned): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE conversations SET is_pinned = :p WHERE id = :id AND user_id = :uid'
+        );
+        $stmt->execute([
+            ':p' => $pinned ? 1 : 0,
+            ':id' => $conversationId,
+            ':uid' => $userId,
+        ]);
+
+        return $stmt->rowCount() > 0;
     }
 
     public function create(

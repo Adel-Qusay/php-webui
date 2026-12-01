@@ -49,7 +49,8 @@ final class ProviderManager
         // 1. Explicit provider/model chosen by user in chat bar
         if ($requestedProviderId !== null && $requestedProviderId > 0) {
             $candidate = $this->providerModel->findWithDecryptedKey($requestedProviderId);
-            if ($candidate && (int) $candidate['is_active'] === 1 && $candidate['api_key'] !== '') {
+            if ($candidate && (int) $candidate['is_active'] === 1 && $candidate['api_key'] !== ''
+                && $this->hasCapability($candidate, 'chat')) {
                 $provider = $candidate;
                 $model = trim((string) ($requestedModel ?? ''));
             }
@@ -58,7 +59,8 @@ final class ProviderManager
         // 2. Mode's configured provider & model
         if ($provider === null && !empty($mode['provider_id'])) {
             $candidate = $this->providerModel->findWithDecryptedKey((int) $mode['provider_id']);
-            if ($candidate && (int) $candidate['is_active'] === 1 && $candidate['api_key'] !== '') {
+            if ($candidate && (int) $candidate['is_active'] === 1 && $candidate['api_key'] !== ''
+                && $this->hasCapability($candidate, 'chat')) {
                 $provider = $candidate;
                 $model = trim((string) ($mode['model_name'] ?? ''));
             }
@@ -163,5 +165,12 @@ final class ProviderManager
         $systemPrompt = trim($systemPrompt);
 
         return $systemPrompt === '' ? $systemContext : $systemPrompt . "\n\n" . $systemContext;
+    }
+
+    private function hasCapability(array $provider, string $capability): bool
+    {
+        $caps = array_map('trim', explode(',', (string) ($provider['capabilities'] ?? 'chat')));
+
+        return in_array($capability, $caps, true);
     }
 }

@@ -31,7 +31,8 @@ final class OcrService
         $configuredId = (int) $this->appSettings->get('ocr_provider_id', '0');
         if ($configuredId > 0) {
             $provider = $this->providerModel->findWithDecryptedKey($configuredId);
-            if ($provider && (string) ($provider['api_key'] ?? '') !== '') {
+            if ($provider && (string) ($provider['api_key'] ?? '') !== ''
+                && $this->hasCapability($provider, 'ocr')) {
                 return $provider;
             }
         }
@@ -39,7 +40,8 @@ final class OcrService
         // Backwards compatible auto-detection of a DeepSeek provider.
         foreach ($this->providerModel->listAllForAdmin() as $candidate) {
             $endpoint = strtolower((string) ($candidate['api_endpoint'] ?? ''));
-            if (!str_contains($endpoint, 'api.deepseek.com') || empty($candidate['has_key'])) {
+            if (!str_contains($endpoint, 'api.deepseek.com') || empty($candidate['has_key'])
+                || !in_array('ocr', (array) ($candidate['capabilities'] ?? []), true)) {
                 continue;
             }
             $provider = $this->providerModel->findWithDecryptedKey((int) $candidate['id']);
@@ -49,6 +51,13 @@ final class OcrService
         }
 
         return null;
+    }
+
+    private function hasCapability(array $provider, string $capability): bool
+    {
+        $caps = array_map('trim', explode(',', (string) ($provider['capabilities'] ?? 'chat')));
+
+        return in_array($capability, $caps, true);
     }
 
     public function strategy(): string

@@ -261,6 +261,24 @@ final class ChatController
         Response::json(['ok' => true, 'conversation' => $conv, 'messages' => $messages]);
     }
 
+    public function pinConversation(int $id): void
+    {
+        $user = $this->auth->requireUser();
+        if (!$user || !$this->auth->requireCsrf()) {
+            return;
+        }
+
+        $body = $this->readJsonBody();
+        $pinned = !empty($body['pinned']);
+
+        if (!$this->conversationModel->setPinnedOwned($id, (int) $user['id'], $pinned)) {
+            Response::error('Conversation not found.', 404);
+            return;
+        }
+
+        Response::json(['ok' => true, 'pinned' => $pinned]);
+    }
+
     public function renameConversation(int $id): void
     {
         $user = $this->auth->requireUser();

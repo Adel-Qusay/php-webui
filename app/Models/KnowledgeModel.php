@@ -145,6 +145,36 @@ final class KnowledgeModel
     }
 
     /**
+     * @return array{items: array<int, array<string, mixed>>, total: int}
+     */
+    public function previewChunks(int $documentId, int $limit, int $offset, string $query = ''): array
+    {
+        $limit = max(1, min(50, $limit));
+        $offset = max(0, $offset);
+
+        $where = 'WHERE document_id = :d';
+        $params = [':d' => $documentId];
+        if ($query !== '') {
+            $where .= ' AND content LIKE :q';
+            $params[':q'] = '%' . $query . '%';
+        }
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM kb_chunks ' . $where);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, page, chunk_index, content, tokens, embedding_model, embedding_dim
+             FROM kb_chunks ' . $where . '
+             ORDER BY chunk_index ASC
+             LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
+        $stmt->execute($params);
+
+        return ['items' => $stmt->fetchAll(), 'total' => $total];
+    }
+
+    /**
      * @param array<int, array{page:int, content:string, tokens:int}> $chunks
      * @param array<int, array<int, float>>|null $embeddings
      */
@@ -347,7 +377,7 @@ final class KnowledgeModel
 
         $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
         $stmt = $this->pdo->prepare(
-            "SELECT s.message_id, s.chunk_id, s.score, c.page, c.document_id, d.original_name
+            "SELECT s.message_id, s.chunk_id, s.score, c.page, c.document_id, c.content, d.original_name
              FROM message_sources s
              JOIN kb_chunks c ON c.id = s.chunk_id
              JOIN kb_documents d ON d.id = c.document_id
@@ -364,6 +394,7 @@ final class KnowledgeModel
                 'name' => (string) $row['original_name'],
                 'page' => (int) $row['page'],
                 'score' => (float) $row['score'],
+                'snippet' => mb_substr(trim((string) ($row['content'] ?? '')), 0, 220, 'UTF-8'),
             ];
         }
 

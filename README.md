@@ -93,7 +93,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Sandboxed HTML preview**: render `html`, `svg`, and `xml` code blocks inside an isolated iframe (no scripts, no same-origin access).
 - **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
-- **Searchable history** with rename, delete, and export to Markdown or JSON.
+- **Searchable history** with rename, delete, export to Markdown or JSON, and **pin/bookmark** conversations to keep them on top.
 - **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
 
 ### Knowledge base & RAG
@@ -102,7 +102,8 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **OCR for any document**: DeepSeek native OCR (PDF, Word, PowerPoint, images), Gemini vision, or any OpenAI-compatible vision model.
 - **Pluggable embeddings**: Gemini `batchEmbedContents` or any OpenAI-compatible `/embeddings` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, vLLM).
 - **Hybrid retrieval**: SQLite FTS5 (BM25) + exact cosine similarity over `float32` vectors, merged with reciprocal rank fusion and capped by a token budget.
-- **Grounded answers**: every reply can show its sources (document + page) as clickable chips.
+- **Grounded answers**: every RAG reply shows a numbered **Sources** list with document name, page, and a short snippet, and links to the original file.
+- **Content preview**: inspect the extracted text/chunks that were actually stored for any knowledge document before relying on it.
 - **Strict mode**: answer only from retrieved excerpts, refuse when nothing relevant is found, and flag uncited answers.
 
 ### AI engine
@@ -117,13 +118,14 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 ### Administration
 
 - Branding: site name, logo, favicon, footer text.
-- Provider management: endpoints, encrypted keys, model lists, timeouts, connection tests.
+- Provider management: endpoints, encrypted keys, model lists, timeouts, connection tests, and **per-provider capabilities** so embedding/OCR providers never appear in the chat model list.
 - Mode management: map each mode to a provider/model and edit its prompt and temperature.
-- User management: create, rename, change role, activate/deactivate accounts.
+- User management with server-side search and pagination for large deployments.
 - Maintenance mode with a custom message.
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
 - Knowledge bases: shared (admin-managed) and personal, with pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
+- Settings organized into clear tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Users, Platform, API & Security, and Statistics.
 - External REST API toggle with a rotatable bearer token.
 
 ### Security
@@ -504,7 +506,7 @@ Released under the [MIT License](LICENSE).
 
 ## نبذة بالعربية
 
-**PHP WebUI** واجهة محادثة ذكاء اصطناعي خفيفة تُثبَّت على استضافة PHP عادية، وتوجَّه أساسًا إلى **الشركات الصغيرة والمنظمات** التي تريد استخدام الذكاء الاصطناعي مع الحفاظ على بياناتها داخل خوادمها. تعمل مع OpenAI وGemini وClaude وGroq وxAI وOpenRouter وأي واجهة متوافقة مع OpenAI، وتدعم البث المباشر للردود، والمرفقات (صور وPDF)، والوضع الخاص، ووضع لوحة تحكم لإدارة المزوّدين والنماذج والمستخدمين. وتتضمّن **قاعدة معرفة RAG** متكاملة: رفع المستندات، وOCR للملفات الممسوحة، وبحث هجين بالكلمات والمتجهات، واستشهادات بالمصادر، ووضعًا صارمًا يجيب من قاعدة المعرفة فقط. كل البيانات تُخزَّن محليًا في ملف SQLite واحد، دون أي تتبّع أو خدمة سحابية خارجية.
+**PHP WebUI** واجهة محادثة ذكاء اصطناعي خفيفة تُثبَّت على استضافة PHP عادية، وتوجَّه أساسًا إلى **الشركات الصغيرة والمنظمات** التي تريد استخدام الذكاء الاصطناعي مع الحفاظ على بياناتها داخل خوادمها. تعمل مع OpenAI وGemini وClaude وGroq وxAI وOpenRouter وأي واجهة متوافقة مع OpenAI، وتدعم البث المباشر للردود، والمرفقات (صور وPDF)، والوضع الخاص، ووضع لوحة تحكم لإدارة المزوّدين والنماذج والمستخدمين. وتتضمّن **قاعدة معرفة RAG** متكاملة: رفع المستندات، وOCR للملفات الممسوحة، وبحث هجين بالكلمات والمتجهات، واستشهادات بالمصادر، ووضعًا صارمًا يجيب من قاعدة المعرفة فقط. كما تدعم تثبيت المحادثات، وعرض قائمة مصادر مرقّمة أسفل الإجابات، ومعاينة النص المستخرج من كل مستند. كل البيانات تُخزَّن محليًا في ملف SQLite واحد، دون أي تتبّع أو خدمة سحابية خارجية.
 
 ---
 

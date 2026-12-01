@@ -216,6 +216,54 @@ final class KnowledgeController
         Response::json(['ok' => true]);
     }
 
+    public function previewDocument(int $id): void
+    {
+        $user = $this->auth->requireUser();
+        if (!$user) {
+            return;
+        }
+
+        $doc = $this->knowledgeModel->findDocument($id);
+        if ($doc === null) {
+            Response::error('Document not found.', 404);
+            return;
+        }
+
+        $isAdmin = ($user['role'] ?? '') === 'admin';
+        $base = $this->knowledgeService->findBaseForUser((int) $doc['kb_id'], (int) $user['id'], $isAdmin);
+        if ($base === null) {
+            Response::error('Document not found.', 404);
+            return;
+        }
+
+        $limit = isset($_GET['limit']) ? max(1, min(50, (int) $_GET['limit'])) : 20;
+        $offset = isset($_GET['offset']) ? max(0, (int) $_GET['offset']) : 0;
+        $q = isset($_GET['q']) ? mb_substr(trim((string) $_GET['q']), 0, 160, 'UTF-8') : '';
+
+        $res = $this->knowledgeModel->previewChunks($id, $limit, $offset, $q);
+
+        Response::json([
+            'ok' => true,
+            'document' => [
+                'id' => (int) $doc['id'],
+                'name' => (string) $doc['original_name'],
+                'mime_type' => (string) $doc['mime_type'],
+                'size_bytes' => (int) $doc['size_bytes'],
+                'pages' => (int) $doc['pages'],
+                'chunks_count' => (int) $doc['chunks_count'],
+                'status' => (string) $doc['status'],
+                'error' => (string) $doc['error'],
+                'ocr_purpose' => (string) $doc['ocr_purpose'],
+                'created_at' => (string) $doc['created_at'],
+                'indexed_at' => (string) ($doc['indexed_at'] ?? ''),
+            ],
+            'chunks' => $res['items'],
+            'total' => $res['total'],
+            'limit' => $limit,
+            'offset' => $offset,
+        ]);
+    }
+
     public function downloadDocument(int $id): void
     {
         $user = $this->auth->requireUser();

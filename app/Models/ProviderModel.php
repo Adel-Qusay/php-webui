@@ -19,10 +19,11 @@ final class ProviderModel
     public function listActiveForChat(): array
     {
         $providers = $this->pdo->query(
-            'SELECT id, slug, name, driver, default_model
+            "SELECT id, slug, name, driver, default_model
              FROM providers
-             WHERE is_active = 1 AND api_key_encrypted != ""
-             ORDER BY id ASC'
+             WHERE is_active = 1 AND api_key_encrypted != ''
+               AND instr(',' || capabilities || ',', ',chat,') > 0
+             ORDER BY id ASC"
         )->fetchAll();
 
         if ($providers === []) {
@@ -65,7 +66,7 @@ final class ProviderModel
     public function listAllForAdmin(): array
     {
         $providers = $this->pdo->query(
-            'SELECT id, slug, name, driver, api_endpoint, api_key_encrypted, default_model, timeout_seconds, is_active, updated_at
+            'SELECT id, slug, name, driver, api_endpoint, api_key_encrypted, default_model, timeout_seconds, is_active, capabilities, updated_at
              FROM providers
              ORDER BY id ASC'
         )->fetchAll();
@@ -96,6 +97,10 @@ final class ProviderModel
             $p['timeout_seconds'] = (int) $p['timeout_seconds'];
             $p['has_key'] = $hasKey;
             $p['masked_key'] = $masked;
+            $p['capabilities'] = array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) ($p['capabilities'] ?? 'chat'))
+            )));
             $p['models'] = $byProvider[$pid] ?? [];
         }
 
@@ -119,7 +124,10 @@ final class ProviderModel
     public function findFirstActiveWithKey(): ?array
     {
         $stmt = $this->pdo->query(
-            'SELECT * FROM providers WHERE is_active = 1 AND api_key_encrypted != "" ORDER BY id ASC LIMIT 1'
+            "SELECT * FROM providers
+             WHERE is_active = 1 AND api_key_encrypted != ''
+               AND instr(',' || capabilities || ',', ',chat,') > 0
+             ORDER BY id ASC LIMIT 1"
         );
         $row = $stmt->fetch();
         if (!$row) {
@@ -138,7 +146,8 @@ final class ProviderModel
         string $defaultModel,
         array $modelIds,
         int $timeoutSeconds,
-        bool $isActive
+        bool $isActive,
+        string $capabilities = 'chat'
     ): int {
         $this->pdo->beginTransaction();
         try {
@@ -158,7 +167,8 @@ final class ProviderModel
                     'UPDATE providers
                      SET name = :name, driver = :driver, api_endpoint = :endpoint,
                          api_key_encrypted = :key, default_model = :dmodel,
-                         timeout_seconds = :timeout, is_active = :active, updated_at = CURRENT_TIMESTAMP
+                         timeout_seconds = :timeout, is_active = :active,
+                         capabilities = :capabilities, updated_at = CURRENT_TIMESTAMP
                      WHERE id = :id'
                 );
                 $upd->execute([
@@ -169,6 +179,7 @@ final class ProviderModel
                     ':dmodel' => $defaultModel,
                     ':timeout' => $timeoutSeconds,
                     ':active' => $isActive ? 1 : 0,
+                    ':capabilities' => $capabilities,
                     ':id' => $id,
                 ]);
                 $providerId = $id;
@@ -180,8 +191,8 @@ final class ProviderModel
                     : '';
 
                 $ins = $this->pdo->prepare(
-                    'INSERT INTO providers (slug, name, driver, api_endpoint, api_key_encrypted, default_model, timeout_seconds, is_active)
-                     VALUES (:slug, :name, :driver, :endpoint, :key, :dmodel, :timeout, :active)'
+                    'INSERT INTO providers (slug, name, driver, api_endpoint, api_key_encrypted, default_model, timeout_seconds, is_active, capabilities)
+                     VALUES (:slug, :name, :driver, :endpoint, :key, :dmodel, :timeout, :active, :capabilities)'
                 );
                 $ins->execute([
                     ':slug' => $slug,
@@ -192,6 +203,7 @@ final class ProviderModel
                     ':dmodel' => $defaultModel,
                     ':timeout' => $timeoutSeconds,
                     ':active' => $isActive ? 1 : 0,
+                    ':capabilities' => $capabilities,
                 ]);
                 $providerId = (int) $this->pdo->lastInsertId();
             }

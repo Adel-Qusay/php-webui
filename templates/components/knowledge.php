@@ -56,10 +56,42 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                             </div>
                         </div>
                         <div class="small text-secondary mb-2" id="kbReadyHint"></div>
+                        <div class="d-flex gap-2 align-items-center mb-2">
+                            <input type="search" id="kbDocSearch" class="form-control form-control-sm ec-input" placeholder="<?= $esc($i18n['search']) ?>">
+                            <span class="small text-secondary flex-shrink-0" id="kbDocMeta"></span>
+                        </div>
                         <div class="ec-admin-list" id="kbDocsList"></div>
-
-                        
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsPrev" disabled>‹</button>
+                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsNext" disabled>›</button>
+                        </div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Knowledge document content preview -->
+<div class="modal fade" id="kbPreviewModal" tabindex="-1" aria-labelledby="kbPreviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content ec-settings-modal">
+            <div class="modal-header border-0">
+                <div>
+                    <h2 class="h6 mb-1" id="kbPreviewTitle">—</h2>
+                    <div class="small text-secondary" id="kbPreviewMeta"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex gap-2 align-items-center mb-2">
+                    <input type="search" id="kbPreviewSearch" class="form-control form-control-sm ec-input" placeholder="<?= $esc($i18n['search']) ?>">
+                    <span class="small text-secondary flex-shrink-0" id="kbPreviewCount"></span>
+                </div>
+                <div id="kbPreviewList"></div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewPrev" disabled>‹</button>
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewNext" disabled>›</button>
                 </div>
             </div>
         </div>

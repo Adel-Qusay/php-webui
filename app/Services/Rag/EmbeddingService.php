@@ -36,14 +36,16 @@ final class EmbeddingService
         $configuredId = (int) $this->appSettings->get('embedding_provider_id', '0');
         if ($configuredId > 0) {
             $candidate = $this->providerModel->findWithDecryptedKey($configuredId);
-            if ($candidate && (string) ($candidate['api_key'] ?? '') !== '') {
+            if ($candidate && (string) ($candidate['api_key'] ?? '') !== ''
+                && $this->hasCapability($candidate, 'embedding')) {
                 $provider = $candidate;
             }
         }
 
         if ($provider === null) {
             foreach ($this->providerModel->listAllForAdmin() as $candidate) {
-                if ((string) ($candidate['driver'] ?? '') !== 'gemini' || empty($candidate['has_key'])) {
+                if ((string) ($candidate['driver'] ?? '') !== 'gemini' || empty($candidate['has_key'])
+                    || !in_array('embedding', (array) ($candidate['capabilities'] ?? []), true)) {
                     continue;
                 }
                 $full = $this->providerModel->findWithDecryptedKey((int) $candidate['id']);
@@ -308,6 +310,13 @@ final class EmbeddingService
         }
 
         return trim((string) ($provider['default_model'] ?? ''));
+    }
+
+    private function hasCapability(array $provider, string $capability): bool
+    {
+        $caps = array_map('trim', explode(',', (string) ($provider['capabilities'] ?? 'chat')));
+
+        return in_array($capability, $caps, true);
     }
 
     private function resolveBase(string $endpoint, string $driver): string

@@ -610,8 +610,37 @@ final class SettingsController
         if (!$admin) {
             return;
         }
-        $rows = $this->pdo->query('SELECT id, name, email, role, is_active, created_at FROM users ORDER BY id ASC')->fetchAll();
-        Response::json(['ok' => true, 'users' => $rows]);
+
+        $limit = isset($_GET['limit']) ? max(1, min(100, (int) $_GET['limit'])) : 25;
+        $offset = isset($_GET['offset']) ? max(0, (int) $_GET['offset']) : 0;
+        $q = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+        $q = mb_substr($q, 0, 120, 'UTF-8');
+
+        $where = '';
+        $params = [];
+        if ($q !== '') {
+            $where = 'WHERE name LIKE :q OR email LIKE :q';
+            $params[':q'] = '%' . $q . '%';
+        }
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM users ' . $where);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, name, email, role, is_active, created_at FROM users '
+            . $where . ' ORDER BY id ASC LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        Response::json([
+            'ok' => true,
+            'users' => $rows,
+            'total' => $total,
+            'limit' => $limit,
+            'offset' => $offset,
+        ]);
     }
 
     public function updateUser(int $id): void
@@ -684,6 +713,16 @@ final class SettingsController
             $timeout = isset($body['timeout_seconds']) ? max(10, min(300, (int) $body['timeout_seconds'])) : 60;
             $isActive = !empty($body['is_active']);
 
+            $capsRaw = $body['capabilities'] ?? ['chat'];
+            $capsRaw = is_array($capsRaw) ? $capsRaw : explode(',', (string) $capsRaw);
+            $capabilities = array_values(array_unique(array_intersect(
+                ['chat', 'embedding', 'ocr'],
+                array_map(static fn ($c): string => strtolower(trim((string) $c)), $capsRaw)
+            )));
+            if ($capabilities === []) {
+                $capabilities[] = 'chat';
+            }
+
             $savedId = $this->providerModel->saveProvider(
                 $id,
                 $name,
@@ -693,7 +732,8 @@ final class SettingsController
                 $defaultModel,
                 $modelIds,
                 $timeout,
-                $isActive
+                $isActive,
+                implode(',', $capabilities)
             );
 
             $this->logger->info('Provider saved by admin', ['admin_id' => (int) $admin['id'], 'provider_id' => $savedId]);

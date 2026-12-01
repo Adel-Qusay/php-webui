@@ -36,6 +36,9 @@ return static function (
     Flight::route('PATCH /api/conversations/@id:[0-9]+', static function (string $id) use ($chatController): void {
         $chatController->renameConversation((int) $id);
     });
+    Flight::route('POST /api/conversations/@id:[0-9]+/pin', static function (string $id) use ($chatController): void {
+        $chatController->pinConversation((int) $id);
+    });
     Flight::route('DELETE /api/conversations/@id:[0-9]+', static function (string $id) use ($chatController): void {
         $chatController->deleteConversation((int) $id);
     });
@@ -83,6 +86,9 @@ return static function (
     });
     Flight::route('GET /api/knowledge/documents/@id:[0-9]+/file', static function (string $id) use ($knowledgeController): void {
         $knowledgeController->downloadDocument((int) $id);
+    });
+    Flight::route('GET /api/knowledge/documents/@id:[0-9]+/preview', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->previewDocument((int) $id);
     });
     Flight::route('POST /api/knowledge/search', [$knowledgeController, 'search']);
     Flight::route('GET /api/knowledge/settings', [$knowledgeController, 'getSettings']);

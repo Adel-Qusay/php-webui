@@ -1105,27 +1105,135 @@ body {
     gap: 6px;
     margin-top: 8px;
 }
-.ec-source-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 280px;
-    padding: 3px 9px;
-    border: 1px solid var(--ec-border);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ec-text-secondary);
-    font-size: 0.72rem;
-    text-decoration: none;
+
+/* RAG references list */
+.ec-msg-references {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--ec-border);
+    max-width: 100%;
 }
-.ec-source-chip span {
+.ec-ref-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ec-text-secondary);
+    margin-bottom: 4px;
+}
+.ec-ref-list {
+    margin: 0;
+    padding-inline-start: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ec-ref-list li {
+    font-size: 0.78rem;
+    min-width: 0;
+}
+.ec-ref-list a {
+    color: var(--ec-text-secondary);
+    text-decoration: none;
+    display: block;
+    min-width: 0;
+}
+.ec-ref-list a:hover {
+    color: var(--ec-accent);
+}
+.ec-ref-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.ec-ref-snippet {
+    color: var(--ec-text-muted);
+    font-size: 0.72rem;
+    margin-top: 2px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+/* Lightweight data tables */
+.ec-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+.ec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+.ec-table th {
+    text-align: start;
+    font-weight: 600;
+    color: var(--ec-text-secondary);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--ec-border);
+    white-space: nowrap;
+}
+.ec-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--ec-border);
+    vertical-align: middle;
+}
+.ec-table tbody tr:hover {
+    background: var(--ec-bg-active);
+}
+.ec-table-main {
+    font-weight: 500;
+    max-width: 320px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.ec-source-chip:hover {
-    border-color: var(--ec-accent);
-    color: var(--ec-accent);
+.ec-table-muted {
+    color: var(--ec-text-muted);
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ec-table-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+@media (max-width: 767.98px) {
+    .ec-table thead {
+        display: none;
+    }
+    .ec-table,
+    .ec-table tbody,
+    .ec-table tr,
+    .ec-table td {
+        display: block;
+        width: 100%;
+    }
+    .ec-table tr {
+        border: 1px solid var(--ec-border);
+        border-radius: 10px;
+        margin-bottom: 8px;
+        padding: 6px 8px;
+    }
+    .ec-table td {
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 2px;
+    }
+    .ec-table td::before {
+        content: attr(data-label);
+        color: var(--ec-text-secondary);
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+    .ec-table-main,
+    .ec-table-muted {
+        max-width: none;
+        white-space: normal;
+        overflow: visible;
+    }
 }
 .ec-kb-item {
     display: flex;
@@ -1140,6 +1248,13 @@ body {
 .ec-kb-item:hover,
 .ec-kb-item.is-active {
     background-color: var(--ec-bg-active);
+}
+.ec-chat-item.is-pinned .ec-chat-item-title {
+    color: var(--ec-accent);
+    font-weight: 600;
+}
+.ec-chat-item.is-pinned .ec-chat-action-btn i {
+    color: var(--ec-accent);
 }
 @media (max-width: 575.98px) {
     .ec-guest-lang {
