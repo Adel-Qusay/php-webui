@@ -347,11 +347,16 @@ final class KnowledgeModel
             $del = $this->pdo->prepare('DELETE FROM message_sources WHERE message_id = :m');
             $del->execute([':m' => $messageId]);
 
-            $ins = $this->pdo->prepare('INSERT INTO message_sources (message_id, chunk_id, score) VALUES (:m, :c, :s)');
+            $ins = $this->pdo->prepare(
+                'INSERT INTO message_sources (message_id, chunk_id, ref_number, cited, score)
+                 VALUES (:m, :c, :r, :cited, :s)'
+            );
             foreach ($sources as $source) {
                 $ins->execute([
                     ':m' => $messageId,
                     ':c' => (int) $source['chunk_id'],
+                    ':r' => (int) ($source['number'] ?? 0),
+                    ':cited' => !empty($source['cited']) ? 1 : 0,
                     ':s' => (float) $source['score'],
                 ]);
             }
@@ -377,12 +382,15 @@ final class KnowledgeModel
 
         $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
         $stmt = $this->pdo->prepare(
-            "SELECT s.message_id, s.chunk_id, s.score, c.page, c.document_id, c.content, d.original_name
+            "SELECT s.message_id, s.chunk_id, s.ref_number, s.cited, s.score, c.page, c.document_id, c.content, d.original_name
              FROM message_sources s
              JOIN kb_chunks c ON c.id = s.chunk_id
              JOIN kb_documents d ON d.id = c.document_id
              WHERE s.message_id IN ({$placeholders})
-             ORDER BY s.message_id ASC, s.score DESC"
+             ORDER BY s.message_id ASC,
+                      CASE WHEN s.ref_number > 0 THEN 0 ELSE 1 END,
+                      s.ref_number ASC,
+                      s.score DESC"
         );
         $stmt->execute($messageIds);
 
@@ -394,6 +402,8 @@ final class KnowledgeModel
                 'name' => (string) $row['original_name'],
                 'page' => (int) $row['page'],
                 'score' => (float) $row['score'],
+                'number' => (int) ($row['ref_number'] ?? 0),
+                'cited' => (int) ($row['cited'] ?? 0) === 1,
                 'snippet' => mb_substr(trim((string) ($row['content'] ?? '')), 0, 220, 'UTF-8'),
             ];
         }

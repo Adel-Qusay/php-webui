@@ -862,7 +862,8 @@
 
                 const title = document.createElement('div');
                 title.className = 'ec-ref-title';
-                title.textContent = t('sources', 'Sources');
+                const hasCited = msg.sources.some((source) => source.cited === true);
+                title.textContent = hasCited ? t('sources', 'Sources') : t('retrieved_sources', 'Retrieved sources');
                 refs.appendChild(title);
 
                 const list = document.createElement('ol');
@@ -878,7 +879,8 @@
                     const name = document.createElement('span');
                     name.className = 'ec-ref-name';
                     const page = Number(source.page || 0);
-                    name.textContent = `[${index + 1}] ${source.name || 'document'}` + (page > 0 ? ` — ${t('page', 'Page')} ${page}` : '');
+                    const number = Number(source.number) || (index + 1);
+                    name.textContent = `[${number}] ${source.name || 'document'}` + (page > 0 ? ` — ${t('page', 'Page')} ${page}` : '');
 
                     link.appendChild(name);
                     if (source.snippet) {

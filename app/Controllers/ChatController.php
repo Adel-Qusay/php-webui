@@ -250,7 +250,7 @@ final class ChatController
             $grouped = $this->knowledgeService->sourcesForMessages($assistantIds);
             foreach ($messages as &$m) {
                 if (isset($grouped[(int) $m['id']])) {
-                    $m['sources'] = $grouped[(int) $m['id']];
+                    $m['sources'] = $this->filterCitedSources($grouped[(int) $m['id']], (string) $m['content']);
                 }
             }
             unset($m);
@@ -673,8 +673,12 @@ final class ChatController
             $assistantContent = trim($result['content']) !== '' ? $result['content'] : '(Empty response)';
 
             if (!$strictBlocked && $this->knowledgeService->isStrict() && $ragSources !== []
-                && !preg_match('/\[\d+\]/', $assistantContent)) {
+                && $this->extractCitationNumbers($assistantContent) === []) {
                 $assistantContent .= "\n\n> ⚠️ " . $this->strictUncitedText($userId);
+            }
+
+            if (!$strictBlocked && $ragSources !== []) {
+                $ragSources = $this->filterCitedSources($ragSources, $assistantContent);
             }
             $savedMsg = $this->messageModel->create(
                 $convId,
@@ -843,6 +847,78 @@ final class ChatController
                 : $e->getMessage();
             $this->emitSse('error', ['code' => $errorCode, 'message' => $publicMsg]);
         }
+    }
+
+    /**
+     * Keep only the excerpts actually cited in the answer (e.g. [2]).
+     * Falls back to all retrieved excerpts, flagged as uncited.
+     *
+     * @param array<int, array<string, mixed>> $sources
+     * @return array<int, array<string, mixed>>
+     */
+    private function filterCitedSources(array $sources, string $content): array
+    {
+        $citedNumbers = array_flip($this->extractCitationNumbers($content));
+        $selected = [];
+
+        if ($citedNumbers !== []) {
+            foreach ($sources as $source) {
+                $number = (int) ($source['number'] ?? 0);
+                if ($number > 0 && isset($citedNumbers[$number])) {
+                    $source['cited'] = true;
+                    $selected[] = $source;
+                }
+            }
+        }
+
+        if ($selected === []) {
+            foreach ($sources as $source) {
+                $source['cited'] = false;
+                $selected[] = $source;
+            }
+        }
+
+        usort($selected, static function (array $a, array $b): int {
+            return (int) ($a['number'] ?? 0) <=> (int) ($b['number'] ?? 0);
+        });
+
+        return $selected;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function extractCitationNumbers(string $content): array
+    {
+        $numbers = [];
+        if (!preg_match_all('/\[([0-9\s,\-–—]+)\]/u', $content, $matches)) {
+            return [];
+        }
+
+        foreach ($matches[1] as $group) {
+            $group = str_replace(['–', '—'], '-', $group);
+            foreach (preg_split('/[,\s]+/', $group) ?: [] as $part) {
+                if ($part === '') {
+                    continue;
+                }
+                if (preg_match('/^(\d{1,2})\s*-\s*(\d{1,2})$/', $part, $range)) {
+                    $start = (int) $range[1];
+                    $end = (int) $range[2];
+                    if ($end >= $start && $end - $start <= 20) {
+                        for ($i = $start; $i <= $end; $i++) {
+                            $numbers[$i] = true;
+                        }
+                    }
+                } elseif (ctype_digit($part)) {
+                    $number = (int) $part;
+                    if ($number > 0 && $number <= 50) {
+                        $numbers[$number] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($numbers);
     }
 
     private function strictRefusalText(int $userId): string

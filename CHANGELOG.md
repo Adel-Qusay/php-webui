@@ -64,6 +64,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- RAG source lists now include only the excerpts actually cited in the answer (matching `[n]`), instead of every retrieved chunk; uncited retrievals are labelled “Retrieved sources”. Existing messages are filtered on load and their citation numbers backfilled.
 - Streaming Markdown code blocks were truncated to their first line and the closing fence rendered as a stray empty block; fenced blocks now render fully while streaming and match the server-rendered HTML.
 - A pending animation frame could overwrite the final server-rendered message after a stream finished, leaving code blocks unhighlighted until the conversation was reopened.
 - SSE endpoints now keep a guard output buffer and flush explicitly, removing the recurring `Response::write(): bool given` log errors.

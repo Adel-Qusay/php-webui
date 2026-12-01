@@ -438,6 +438,7 @@ final class KnowledgeService
                 'name' => $name,
                 'page' => $page,
                 'score' => round($score, 6),
+                'number' => $number,
                 'snippet' => mb_substr($content, 0, 220, 'UTF-8'),
             ];
             $lines[] = "[{$number}] {$name}" . ($page > 0 ? " — page {$page}" : '') . ":\n{$content}";

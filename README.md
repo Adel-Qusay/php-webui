@@ -102,7 +102,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **OCR for any document**: DeepSeek native OCR (PDF, Word, PowerPoint, images), Gemini vision, or any OpenAI-compatible vision model.
 - **Pluggable embeddings**: Gemini `batchEmbedContents` or any OpenAI-compatible `/embeddings` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, vLLM).
 - **Hybrid retrieval**: SQLite FTS5 (BM25) + exact cosine similarity over `float32` vectors, merged with reciprocal rank fusion and capped by a token budget.
-- **Grounded answers**: every RAG reply shows a numbered **Sources** list with document name, page, and a short snippet, and links to the original file.
+- **Grounded answers**: every RAG reply shows a numbered **Sources** list containing only the excerpts actually cited (`[n]`), with document name, page, snippet, and a file link; uncited retrievals are hidden (or labelled “Retrieved sources” when the model cites nothing).
 - **Content preview**: inspect the extracted text/chunks that were actually stored for any knowledge document before relying on it.
 - **Strict mode**: answer only from retrieved excerpts, refuse when nothing relevant is found, and flag uncited answers.
 
