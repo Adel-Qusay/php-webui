@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\I18n;
+use App\Helpers\Cache;
 use App\Helpers\Logger;
 use App\Helpers\Response;
 use App\Middleware\AuthMiddleware;
@@ -90,6 +91,13 @@ final class SettingsController
             'guest_chat_enabled' => ($allApp['guest_chat_enabled'] ?? '0') === '1',
             'guest_daily_messages' => (int) ($allApp['guest_daily_messages'] ?? 10),
             'guest_mode_key' => (string) ($allApp['guest_mode_key'] ?? 'fast'),
+            'welcome_title' => (string) ($allApp['welcome_title'] ?? ''),
+            'welcome_animation' => ($allApp['welcome_animation'] ?? '1') === '1',
+            'suggestions_enabled' => ($allApp['suggestions_enabled'] ?? '1') === '1',
+            'suggestions' => $this->decodeSuggestions((string) ($allApp['suggestions_json'] ?? '')),
+            'theme_preset' => (string) ($allApp['theme_preset'] ?? 'default'),
+            'theme_accent' => (string) ($allApp['theme_accent'] ?? '#2684FF'),
+            'theme_accent_hover' => (string) ($allApp['theme_accent_hover'] ?? '#1A73E8'),
         ];
 
         Response::json([
@@ -153,6 +161,36 @@ final class SettingsController
             $guestMode = InputValidator::cleanString($body['guest_mode_key'] ?? 'fast', 20, false, 'guest mode');
             if (in_array($guestMode, $this->config['modes'], true)) {
                 $updates['guest_mode_key'] = $guestMode;
+            }
+        }
+        if (array_key_exists('welcome_title', $body)) {
+            $updates['welcome_title'] = InputValidator::cleanString((string) ($body['welcome_title'] ?? ''), 120, true, 'welcome title');
+        }
+        if (array_key_exists('welcome_animation', $body)) {
+            $updates['welcome_animation'] = !empty($body['welcome_animation']) ? '1' : '0';
+        }
+        if (array_key_exists('suggestions_enabled', $body)) {
+            $updates['suggestions_enabled'] = !empty($body['suggestions_enabled']) ? '1' : '0';
+        }
+        if (array_key_exists('suggestions', $body)) {
+            $updates['suggestions_json'] = $this->sanitizeSuggestions($body['suggestions']);
+        }
+        if (array_key_exists('theme_preset', $body)) {
+            $preset = (string) $body['theme_preset'];
+            if (in_array($preset, ['default', 'ocean', 'violet', 'emerald', 'rose', 'amber', 'custom'], true)) {
+                $updates['theme_preset'] = $preset;
+            }
+        }
+        if (array_key_exists('theme_accent', $body)) {
+            $accent = (string) $body['theme_accent'];
+            if (preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
+                $updates['theme_accent'] = strtoupper($accent);
+            }
+        }
+        if (array_key_exists('theme_accent_hover', $body)) {
+            $accentHover = (string) $body['theme_accent_hover'];
+            if (preg_match('/^#[0-9a-fA-F]{6}$/', $accentHover)) {
+                $updates['theme_accent_hover'] = strtoupper($accentHover);
             }
         }
 
@@ -501,6 +539,13 @@ final class SettingsController
         }
 
         $uid = (int) $user['id'];
+        $cache = new Cache($this->config['storage_path'] . DIRECTORY_SEPARATOR . 'cache');
+        $cacheKey = 'stats:user:' . $uid . ':' . (string) ($user['role'] ?? 'user');
+        $cached = $cache->get($cacheKey);
+        if ($cached !== null) {
+            Response::json($cached);
+            return;
+        }
 
         $convStmt = $this->pdo->prepare('SELECT COUNT(*) FROM conversations WHERE user_id = :uid');
         $convStmt->execute([':uid' => $uid]);
@@ -703,6 +748,7 @@ final class SettingsController
             ];
         }
 
+        $cache->set($cacheKey, $res, 60);
         Response::json($res);
     }
 
@@ -761,6 +807,55 @@ final class SettingsController
         $stmt = $this->pdo->prepare('UPDATE users SET is_active = :active, role = :role, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
         $stmt->execute([':active' => $isActive, ':role' => $role, ':id' => $id]);
         Response::json(['ok' => true]);
+    }
+
+    /**
+     * @param mixed $input
+     */
+    private function sanitizeSuggestions($input): string
+    {
+        $items = is_string($input) ? json_decode($input, true) : $input;
+        if (!is_array($items)) {
+            return '[]';
+        }
+
+        $out = [];
+        foreach (array_slice($items, 0, 6) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $title = trim((string) ($item['title'] ?? ''));
+            $prompt = trim((string) ($item['prompt'] ?? ''));
+            if ($title === '' || $prompt === '') {
+                continue;
+            }
+            $icon = (string) ($item['icon'] ?? 'bi-image');
+            if (!preg_match('/^bi-[a-z0-9-]{1,40}$/', $icon)) {
+                $icon = 'bi-image';
+            }
+            $out[] = [
+                'title' => mb_substr($title, 0, 80, 'UTF-8'),
+                'prompt' => mb_substr($prompt, 0, 500, 'UTF-8'),
+                'icon' => $icon,
+                'enabled' => !empty($item['enabled']),
+            ];
+        }
+
+        return json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function decodeSuggestions(string $json): array
+    {
+        if ($json === '') {
+            return [];
+        }
+
+        $decoded = json_decode($this->sanitizeSuggestions($json), true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     private function sanitizeSvg(string $svg): ?string

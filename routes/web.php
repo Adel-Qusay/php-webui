@@ -70,6 +70,10 @@ return static function (
 
     // Knowledge base (RAG)
     Flight::route('GET /api/knowledge', [$knowledgeController, 'list']);
+    Flight::route('GET /api/knowledge/bases/@id:[0-9]+/documents', static function (string $id) use ($knowledgeController): void {
+        $knowledgeController->listDocuments((int) $id);
+    });
+    Flight::route('POST /api/knowledge/process-queue', [$knowledgeController, 'processQueue']);
     Flight::route('POST /api/knowledge/bases', [$knowledgeController, 'createBase']);
     Flight::route('PUT /api/knowledge/bases/@id:[0-9]+', static function (string $id) use ($knowledgeController): void {
         $knowledgeController->updateBase((int) $id);

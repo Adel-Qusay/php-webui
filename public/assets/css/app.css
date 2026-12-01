@@ -492,6 +492,38 @@ body {
     font-size: 1rem;
 }
 
+@keyframes ecWelcomeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.ec-welcome-title.is-animated {
+    animation: ecWelcomeIn 0.55s ease-out both;
+}
+.ec-suggestions.is-animated .ec-suggestion-item {
+    opacity: 0;
+    animation: ecWelcomeIn 0.5s ease-out forwards;
+}
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(1) { animation-delay: 0.08s; }
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(2) { animation-delay: 0.16s; }
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(3) { animation-delay: 0.24s; }
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(4) { animation-delay: 0.32s; }
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(5) { animation-delay: 0.40s; }
+.ec-suggestions.is-animated .ec-suggestion-item:nth-child(6) { animation-delay: 0.48s; }
+@media (prefers-reduced-motion: reduce) {
+    .ec-welcome-title.is-animated,
+    .ec-suggestions.is-animated .ec-suggestion-item {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* Composer */
 .ec-composer-shell {
     width: 100%;
@@ -1197,6 +1229,46 @@ body {
     display: flex;
     gap: 4px;
     flex-shrink: 0;
+}
+.ec-table .form-select,
+.ec-table .form-control {
+    background-color: var(--ec-bg-main);
+    color: var(--ec-text-main);
+    border-color: var(--ec-border);
+}
+.ec-table .form-select:focus,
+.ec-table .form-control:focus {
+    background-color: var(--ec-bg-main);
+    color: var(--ec-text-main);
+    border-color: var(--ec-accent);
+    box-shadow: none;
+}
+.ec-theme-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--ec-border);
+    border-radius: 10px;
+    background: var(--ec-bg-secondary);
+}
+.ec-theme-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ec-accent);
+}
+.ec-theme-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    padding: 2px 9px;
+    border: 1px solid var(--ec-accent);
+    border-radius: 999px;
+    color: var(--ec-accent);
+    font-weight: 600;
+    font-size: 0.8rem;
 }
 @media (max-width: 767.98px) {
     .ec-table thead {

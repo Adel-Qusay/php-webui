@@ -33,6 +33,7 @@ $footerText = (string) ($branding['footer_text'] ?? '');
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/alertifyjs@1.14.0/build/css/alertify.min.css">
     <link rel="stylesheet" href="<?= $esc($basePath) ?>/assets/css/app.css">
+    <style id="ecThemeColors">:root{--ec-accent:<?= $esc($themeAccent) ?>;--ec-accent-hover:<?= $esc($themeAccentHover) ?>;}</style>
 </head>
 <body class="ec-auth-body">
     <div class="ec-auth-topbar">

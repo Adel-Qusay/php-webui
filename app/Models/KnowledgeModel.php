@@ -77,9 +77,76 @@ final class KnowledgeModel
         return $stmt->fetchAll();
     }
 
-    public function findDocument(int $id): ?array
+    /**
+     * @return array{items: array<int, array<string, mixed>>, total: int}
+     */
+    public function listDocumentsPaged(int $kbId, int $limit, int $offset, string $query = ''): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM kb_documents WHERE id = :id');
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, $offset);
+
+        $where = 'WHERE kb_id = :kb';
+        $params = [':kb' => $kbId];
+        if ($query !== '') {
+            $where .= ' AND original_name LIKE :q';
+            $params[':q'] = '%' . $query . '%';
+        }
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM kb_documents ' . $where);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, kb_id, original_name, mime_type, size_bytes, pages, status, ocr_purpose,
+                    chunks_count, error, created_at, indexed_at, attempts, queued_at
+             FROM kb_documents ' . $where . '
+             ORDER BY created_at DESC, id DESC
+             LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
+        $stmt->execute($params);
+
+        return ['items' => $stmt->fetchAll(), 'total' => $total];
+    }
+
+    public function claimNextQueued(): ?array
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $row = $this->pdo->query("SELECT id, user_id, attempts FROM kb_documents WHERE status = 'queued' ORDER BY id ASC LIMIT 1")->fetch();
+            if ($row === false) {
+                $this->pdo->commit();
+                return null;
+            }
+
+            $upd = $this->pdo->prepare(
+                "UPDATE kb_documents
+                 SET status = 'indexing', attempts = attempts + 1, queued_at = CURRENT_TIMESTAMP
+                 WHERE id = :id AND status = 'queued'"
+            );
+            $upd->execute([':id' => (int) $row['id']]);
+
+            if ($upd->rowCount() === 0) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $this->pdo->commit();
+
+            return [
+                'id' => (int) $row['id'],
+                'user_id' => (int) $row['user_id'],
+                'attempts' => (int) $row['attempts'] + 1,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function findDocument(int $id): ?array
+    {        $stmt = $this->pdo->prepare('SELECT * FROM kb_documents WHERE id = :id');
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
 
@@ -96,8 +163,8 @@ final class KnowledgeModel
         string $ocrPurpose
     ): array {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO kb_documents (kb_id, user_id, original_name, stored_name, mime_type, size_bytes, ocr_purpose, status)
-             VALUES (:kb, :u, :on, :sn, :m, :s, :p, :st)'
+            'INSERT INTO kb_documents (kb_id, user_id, original_name, stored_name, mime_type, size_bytes, ocr_purpose, status, queued_at)
+             VALUES (:kb, :u, :on, :sn, :m, :s, :p, :st, CURRENT_TIMESTAMP)'
         );
         $stmt->execute([
             ':kb' => $kbId,
@@ -107,7 +174,7 @@ final class KnowledgeModel
             ':m' => $mimeType,
             ':s' => $sizeBytes,
             ':p' => $ocrPurpose,
-            ':st' => 'pending',
+            ':st' => 'queued',
         ]);
 
         return $this->findDocument((int) $this->pdo->lastInsertId()) ?? [];

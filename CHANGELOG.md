@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Private (non-persisted) chats, conversation search, rename, delete, and export to Markdown/JSON.
 - Guest access: account-less chats with an admin-configurable daily message limit, counted per session and per IP, with ephemeral conversations that are never stored, plus a language switcher on the guest page.
 - Pinned/bookmarked conversations, ordered first in the sidebar.
+- Customizable welcome screen: editable hero title, fade/slide animation, up to six suggested prompts with icons and visibility toggles, and template color presets with a custom accent color.
 - English, Arabic (RTL), and French interfaces with dark, light, and system themes.
 
 #### Knowledge base and RAG
@@ -42,12 +43,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Knowledge document content preview: inspect the stored pages/chunks (with search and pagination) before relying on a document.
 - Strict mode: answers only from retrieved excerpts, refuses when nothing relevant is found (without calling the model), and flags answers that cite no source.
 - Dedicated **Embeddings & OCR** admin settings tab for providers, models, dimensions, OCR mode, and retrieval limits.
+- Background indexing queue with `bin/kb-worker.php` (cron or manual), retries, and an admin "process queue" button, so large PDFs never block web requests.
+- Server-side pagination/search for knowledge-base documents, plus performance indexes and a short-lived statistics cache.
 
 #### Administration and security
 
 - Admin panel: branding (logo/favicon/footer), providers and encrypted keys, model/mode mapping, user management, maintenance mode, statistics, and external REST API with a rotatable bearer token.
 - Provider capabilities (chat / embeddings / OCR) so embedding and OCR providers never appear in the chat model list.
-- Reorganized settings tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Users, Platform, API & Security, Statistics.
+- Reorganized settings tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Interface, Users, Platform, API & Security, Statistics.
 - Statistics now include RAG metrics: knowledge bases, documents, indexed pages, chunks, embedding coverage, grounded answers, citations, storage, failed documents, and top cited documents.
 - Sidebar conversations are grouped by creation date (Pinned / Today / Yesterday / Previous 7 / 30 days / Older) with a load-more control.
 - Responsive tables with search and pagination for knowledge documents, the file library, and users (server-side pagination for large user lists).
@@ -61,10 +64,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - OCR and embedding providers are no longer limited to DeepSeek/Gemini; any configured provider with a key can be selected.
 - Embedding/OCR provider labels no longer mention specific vendors; supported examples moved to the help text.
 - The chat model selector now lists only providers marked with the **chat** capability.
+- Knowledge uploads and reindex requests now enqueue a background job (`queued`) instead of OCR/embedding inside the HTTP request.
 
 ### Fixed
 
 - RAG source lists now include only the excerpts actually cited in the answer (matching `[n]`), instead of every retrieved chunk; uncited retrievals are labelled “Retrieved sources”. Existing messages are filtered on load and their citation numbers backfilled.
+- Users table: pagination arrows now use icons, the role selector follows the dark/light theme, and the search placeholder is the generic “Search”.
 - Streaming Markdown code blocks were truncated to their first line and the closing fence rendered as a stray empty block; fenced blocks now render fully while streaming and match the server-rendered HTML.
 - A pending animation frame could overwrite the final server-rendered message after a stream finished, leaving code blocks unhighlighted until the conversation was reopened.
 - SSE endpoints now keep a guard output buffer and flush explicitly, removing the recurring `Response::write(): bool given` log errors.

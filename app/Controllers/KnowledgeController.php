@@ -34,8 +34,9 @@ final class KnowledgeController
         $bases = $this->knowledgeService->listBases((int) $user['id'], $isAdmin);
 
         foreach ($bases as &$base) {
-            $base['documents'] = $this->knowledgeModel->listDocuments((int) $base['id']);
+            unset($base['documents']);
         }
+        unset($base);
 
         Response::json([
             'ok' => true,
@@ -174,21 +175,81 @@ final class KnowledgeController
             return;
         }
 
+        $this->knowledgeModel->updateDocument($id, [
+            'status' => 'queued',
+            'attempts' => 0,
+            'error' => '',
+            'queued_at' => gmdate('Y-m-d H:i:s'),
+        ]);
+
+        Response::json([
+            'ok' => true,
+            'queued' => true,
+            'document' => $this->knowledgeModel->findDocument($id),
+        ], 202);
+    }
+
+    public function processQueue(): void
+    {
+        $admin = $this->auth->requireAdmin();
+        if (!$admin || !$this->auth->requireCsrf()) {
+            return;
+        }
+
+        $job = $this->knowledgeModel->claimNextQueued();
+        if ($job === null) {
+            Response::json(['ok' => true, 'processed' => 0]);
+            return;
+        }
+
         @set_time_limit(300);
         @ignore_user_abort(true);
 
         try {
-            $updated = $this->knowledgeService->indexDocument($id, (int) $user['id'], $isAdmin);
-        } catch (RuntimeException $e) {
-            Response::error($e->getMessage(), 422);
-            return;
+            $doc = $this->knowledgeService->indexDocument((int) $job['id'], (int) $job['user_id'], true);
+            Response::json(['ok' => true, 'processed' => 1, 'document' => $doc]);
         } catch (\Throwable $e) {
-            $this->logger->error('Knowledge indexing failed', ['document_id' => $id, 'error' => $e->getMessage()]);
-            Response::error('Indexing failed. Check the server log for details.', 500);
+            $attempts = (int) $job['attempts'];
+            $status = $attempts >= 3 ? 'failed' : 'queued';
+            $this->knowledgeModel->updateDocument((int) $job['id'], [
+                'status' => $status,
+                'error' => mb_substr($e->getMessage(), 0, 900, 'UTF-8'),
+            ]);
+            $this->logger->error('Manual knowledge indexing failed', [
+                'document_id' => (int) $job['id'],
+                'attempts' => $attempts,
+                'error' => $e->getMessage(),
+            ]);
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function listDocuments(int $baseId): void
+    {        $user = $this->auth->requireUser();
+        if (!$user) {
             return;
         }
 
-        Response::json(['ok' => true, 'document' => $updated]);
+        $isAdmin = ($user['role'] ?? '') === 'admin';
+        $base = $this->knowledgeService->findBaseForUser($baseId, (int) $user['id'], $isAdmin);
+        if ($base === null) {
+            Response::error('Knowledge base not found.', 404);
+            return;
+        }
+
+        $limit = isset($_GET['limit']) ? max(1, min(100, (int) $_GET['limit'])) : 20;
+        $offset = isset($_GET['offset']) ? max(0, (int) $_GET['offset']) : 0;
+        $q = isset($_GET['q']) ? mb_substr(trim((string) $_GET['q']), 0, 160, 'UTF-8') : '';
+
+        $res = $this->knowledgeModel->listDocumentsPaged($baseId, $limit, $offset, $q);
+
+        Response::json([
+            'ok' => true,
+            'items' => $res['items'],
+            'total' => $res['total'],
+            'limit' => $limit,
+            'offset' => $offset,
+        ]);
     }
 
     public function deleteDocument(int $id): void

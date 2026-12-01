@@ -47,6 +47,11 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                             <div class="fw-semibold text-truncate" id="kbTitle">—</div>
                             <div class="d-flex gap-2">
                                 <input type="file" id="kbFileInput" class="d-none" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp">
+                                <?php if ($isAdmin): ?>
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbProcessQueueBtn" title="<?= $esc($i18n['process_queue']) ?>" aria-label="<?= $esc($i18n['process_queue']) ?>">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                <?php endif; ?>
                                 <button type="button" class="btn btn-sm ec-btn-accent d-none" id="kbUploadBtn">
                                     <i class="bi bi-upload"></i> <span data-i18n="upload_documents"><?= $esc($i18n['upload_documents']) ?></span>
                                 </button>
@@ -62,8 +67,8 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                         </div>
                         <div class="ec-admin-list" id="kbDocsList"></div>
                         <div class="d-flex justify-content-between align-items-center mt-2">
-                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsPrev" disabled>‹</button>
-                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsNext" disabled>›</button>
+                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsPrev" disabled aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
+                            <button type="button" class="btn btn-sm ec-btn-outline" id="kbDocsNext" disabled aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
                         </div>
                     </div>
                 </div>
@@ -90,8 +95,8 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                 </div>
                 <div id="kbPreviewList"></div>
                 <div class="d-flex justify-content-between align-items-center mt-2">
-                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewPrev" disabled>‹</button>
-                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewNext" disabled>›</button>
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewPrev" disabled aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="kbPreviewNext" disabled aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
                 </div>
             </div>
         </div>

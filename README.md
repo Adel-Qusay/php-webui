@@ -95,6 +95,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
 - **Searchable history** grouped by creation date (Today, Yesterday, Previous 7/30 days, Older) with **load more**, rename, delete, export to Markdown or JSON, and **pin/bookmark** conversations to keep them on top.
 - **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
+- **Customizable welcome screen**: edit the hero title, animate it, and manage up to six suggested prompts (text + Bootstrap icon + on/off) from Settings, plus template color presets and a custom accent color.
 
 ### Knowledge base & RAG
 
@@ -125,7 +126,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
 - Knowledge bases: shared (admin-managed) and personal, with pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
-- Settings organized into clear tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Users, Platform, API & Security, and Statistics.
+- Settings organized into clear tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Interface, Users, Platform, API & Security, and Statistics.
 - External REST API toggle with a rotatable bearer token.
 
 ### Security
@@ -270,7 +271,11 @@ PHP WebUI can answer from your own documents instead of relying only on the mode
 - DeepSeek OCR is billed at **$0.225 per 1,000 pages**; text files are free. Gemini and OpenAI-compatible vision models are billed by their providers.
 - Embeddings cost a fraction of a cent per document (Gemini's free tier may cover it).
 - Default limits: 200 pages per document, 25 MB per file, 6 retrieved chunks, and 3,000 context tokens — all configurable in *Knowledge settings*.
-- Indexing runs synchronously. For large PDFs, raise `fastcgi_read_timeout` / `proxy_read_timeout` (Nginx) or `Timeout` (Apache) to at least 300 seconds, and allow 25 MB uploads (`upload_max_filesize`, `post_max_size`).
+- Indexing runs in the background through `bin/kb-worker.php` (queue + retries). Run it from cron every minute, or click the play button in the Knowledge dialog to process one queued document manually:
+  ```bash
+  * * * * * php /path/to/php-webui/bin/kb-worker.php --once
+  ```
+  Allow 25 MB uploads (`upload_max_filesize`, `post_max_size`).
 
 > Documents are sent to the OCR provider you configure, and chunk text to the embedding provider. With local Ollama/LM Studio servers both can stay on-premises (OCR then supports images only). If that is not acceptable, keep the knowledge base disabled.
 
@@ -450,6 +455,7 @@ php-webui/
 ├── templates/              PHP templates (layout, auth, settings, components)
 ├── storage/                SQLite DB, uploads, knowledge docs, logs, app.key (not public)
 ├── docs/screenshots/       Place screenshots for the README here
+├── bin/kb-worker.php        Background knowledge indexing worker (cron)
 ├── router.php              Router for PHP's built-in development server
 ├── nginx.conf.example
 ├── .htaccess

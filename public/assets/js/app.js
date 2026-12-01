@@ -47,7 +47,12 @@
         guest: Boolean(boot.guest),
         guestQuota: boot.guestQuota || null,
         loginUrl: boot.loginUrl || '',
-        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [], docQuery: '', docPage: 0, preview: { docId: 0, offset: 0, limit: 10, q: '', total: 0, title: '' } },
+        suggestions: Array.isArray(boot.suggestions) ? boot.suggestions : [],
+        suggestionsCustom: Boolean(boot.suggestionsCustom),
+        welcomeCustom: Boolean(boot.welcomeCustom),
+        welcomeTitle: boot.welcomeTitle || '',
+        welcomeAnimation: Boolean(boot.welcomeAnimation),
+        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [], docQuery: '', docPage: 0, docs: { items: [], total: 0, offset: 0, limit: 20 }, preview: { docId: 0, offset: 0, limit: 10, q: '', total: 0, title: '' } },
         selectedKbIds: [],
         adminUsers: { offset: 0, limit: 25, q: '', total: 0 },
         library: { offset: 0, limit: 25, q: '', total: 0 },
@@ -132,6 +137,16 @@
         adminGuestEnabled: document.getElementById('adminGuestEnabled'),
         adminGuestLimit: document.getElementById('adminGuestLimit'),
         adminGuestMode: document.getElementById('adminGuestMode'),
+        adminWelcomeTitle: document.getElementById('adminWelcomeTitle'),
+        adminWelcomeAnimation: document.getElementById('adminWelcomeAnimation'),
+        adminSuggestionsEnabled: document.getElementById('adminSuggestionsEnabled'),
+        adminSuggestionsList: document.getElementById('adminSuggestionsList'),
+        adminAddSuggestionBtn: document.getElementById('adminAddSuggestionBtn'),
+        adminThemePreset: document.getElementById('adminThemePreset'),
+        adminThemeAccent: document.getElementById('adminThemeAccent'),
+        adminThemeAccentHover: document.getElementById('adminThemeAccentHover'),
+        adminThemePreview: document.getElementById('adminThemePreview'),
+        saveInterfaceBtn: document.getElementById('saveInterfaceBtn'),
         guestQuotaBadge: document.getElementById('guestQuotaBadge'),
         guestQuotaText: document.getElementById('guestQuotaText'),
         guestLangSelect: document.getElementById('guestLangSelect'),
@@ -166,6 +181,7 @@
         kbUploadBtn: document.getElementById('kbUploadBtn'),
         kbFileInput: document.getElementById('kbFileInput'),
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
+        kbProcessQueueBtn: document.getElementById('kbProcessQueueBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
         kbDocSearch: document.getElementById('kbDocSearch'),
         kbDocMeta: document.getElementById('kbDocMeta'),
@@ -179,6 +195,8 @@
         kbPreviewList: document.getElementById('kbPreviewList'),
         kbPreviewPrev: document.getElementById('kbPreviewPrev'),
         kbPreviewNext: document.getElementById('kbPreviewNext'),
+        suggestionsList: document.getElementById('suggestionsList'),
+        welcomeTitleEl: document.getElementById('welcomeTitle'),
         ragEnabledInput: document.getElementById('ragEnabledInput'),
         ragStrictInput: document.getElementById('ragStrictInput'),
         ragEmbedProvider: document.getElementById('ragEmbedProvider'),
@@ -322,6 +340,41 @@
         }
     }
 
+    function defaultSuggestions(i18nMap) {
+        const icons = ['bi-image', 'bi-code-slash', 'bi-layers'];
+        const items = [];
+        for (let i = 1; i <= 3; i++) {
+            const title = i18nMap[`suggest_${i}_title`] || '';
+            const prompt = i18nMap[`suggest_${i}_prompt`] || '';
+            if (title && prompt) {
+                items.push({ title, prompt, icon: icons[i - 1], enabled: true });
+            }
+        }
+        return items;
+    }
+
+    function renderSuggestions() {
+        if (!el.suggestionsList) return;
+        el.suggestionsList.innerHTML = '';
+        el.suggestionsList.classList.toggle('d-none', state.suggestions.length === 0);
+
+        state.suggestions.forEach((suggestion) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ec-suggestion-item';
+            btn.dataset.prompt = String(suggestion.prompt || '');
+
+            const icon = document.createElement('i');
+            icon.className = String(suggestion.icon || 'bi-image');
+
+            const label = document.createElement('span');
+            label.textContent = String(suggestion.title || '');
+
+            btn.append(icon, label);
+            el.suggestionsList.appendChild(btn);
+        });
+    }
+
     function applyLanguage(lang, dir, i18nMap) {
         state.dir = dir;
         state.i18n = i18nMap;
@@ -347,6 +400,16 @@
                 node.setAttribute('placeholder', i18nMap[k]);
             }
         });
+
+        if (!state.welcomeCustom) {
+            state.welcomeTitle = i18nMap.welcome_title || state.welcomeTitle;
+            if (el.welcomeTitleEl) el.welcomeTitleEl.textContent = state.welcomeTitle;
+        }
+        if (!state.suggestionsCustom) {
+            state.suggestions = defaultSuggestions(i18nMap);
+            renderSuggestions();
+        }
+
         renderConversationsList();
         renderModeDropdown();
         renderModelOptions();
@@ -1371,6 +1434,8 @@
             row.addEventListener('click', () => {
                 state.knowledge.activeId = Number(base.id);
                 state.knowledge.docPage = 0;
+                state.knowledge.docQuery = '';
+                if (el.kbDocSearch) el.kbDocSearch.value = '';
                 renderKnowledge();
             });
             el.kbList.appendChild(row);
@@ -1390,48 +1455,71 @@
             el.kbReadyHint.textContent = notes.join(' ');
         }
 
-        renderKnowledgeDocs(active);
+        if (active) {
+            loadKnowledgeDocs(true);
+        } else {
+            state.knowledge.docs = { items: [], total: 0, offset: 0, limit: 20 };
+            renderKnowledgeDocs();
+        }
     }
 
     function statusLabel(status) {
         if (status === 'ready') return t('status_ready', 'Ready');
+        if (status === 'queued') return t('status_queued', 'Queued');
         if (status === 'failed') return t('status_failed', 'Failed');
         if (status === 'indexing') return t('indexing', 'Indexing...');
         return t('status_pending', 'Pending');
     }
 
-    function renderKnowledgeDocs(base) {
-        if (!el.kbDocsList) return;
-        el.kbDocsList.innerHTML = '';
-
-        if (!base) {
-            if (el.kbDocMeta) el.kbDocMeta.textContent = '';
+    async function loadKnowledgeDocs(reset = false, offsetOverride = null) {
+        const baseId = state.knowledge.activeId;
+        if (!baseId) {
+            state.knowledge.docs = { items: [], total: 0, offset: 0, limit: 20 };
+            renderKnowledgeDocs();
             return;
         }
 
-        const q = state.knowledge.docQuery.toLowerCase();
-        const all = (Array.isArray(base.documents) ? base.documents : []).filter((doc) => {
-            if (!q) return true;
-            return String(doc.original_name || '').toLowerCase().includes(q);
-        });
+        const docs = state.knowledge.docs;
+        const limit = docs.limit || 20;
+        let offset = reset ? 0 : docs.offset;
+        if (offsetOverride !== null) {
+            offset = Math.max(0, Number(offsetOverride) || 0);
+        }
 
-        const pageSize = 8;
-        const pages = Math.max(1, Math.ceil(all.length / pageSize));
-        if (state.knowledge.docPage >= pages) state.knowledge.docPage = pages - 1;
-        const page = Math.max(0, state.knowledge.docPage);
-        const slice = all.slice(page * pageSize, page * pageSize + pageSize);
+        try {
+            const data = await apiFetch(`/api/knowledge/bases/${baseId}/documents?limit=${limit}&offset=${offset}&q=${encodeURIComponent(state.knowledge.docQuery)}`);
+            state.knowledge.docs = {
+                items: Array.isArray(data.items) ? data.items : [],
+                total: Number(data.total || 0),
+                offset,
+                limit,
+            };
+            renderKnowledgeDocs();
+        } catch (err) {
+            if (el.kbDocsList) {
+                el.kbDocsList.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
+            }
+        }
+    }
+
+    function renderKnowledgeDocs() {
+        if (!el.kbDocsList) return;
+        el.kbDocsList.innerHTML = '';
+
+        const docs = state.knowledge.docs;
+        const items = Array.isArray(docs.items) ? docs.items : [];
 
         if (el.kbDocMeta) {
-            const from = all.length ? page * pageSize + 1 : 0;
-            el.kbDocMeta.textContent = `${from}–${page * pageSize + slice.length} / ${all.length}`;
+            const from = items.length ? docs.offset + 1 : 0;
+            el.kbDocMeta.textContent = `${from}?${docs.offset + items.length} / ${docs.total}`;
         }
-        if (el.kbDocsPrev) el.kbDocsPrev.disabled = page <= 0;
-        if (el.kbDocsNext) el.kbDocsNext.disabled = page >= pages - 1;
+        if (el.kbDocsPrev) el.kbDocsPrev.disabled = docs.offset <= 0;
+        if (el.kbDocsNext) el.kbDocsNext.disabled = docs.offset + docs.limit >= docs.total;
 
-        if (!slice.length) {
+        if (!items.length) {
             const empty = document.createElement('div');
             empty.className = 'small text-secondary px-2 py-2';
-            empty.textContent = all.length ? t('no_results', 'No results') : t('knowledge_empty', 'No documents yet');
+            empty.textContent = state.knowledge.docQuery ? t('no_results', 'No results') : t('knowledge_empty', 'No documents yet');
             el.kbDocsList.appendChild(empty);
             return;
         }
@@ -1451,7 +1539,7 @@
         `;
 
         const tbody = document.createElement('tbody');
-        slice.forEach((doc) => {
+        items.forEach((doc) => {
             const tr = document.createElement('tr');
 
             const nameTd = document.createElement('td');
@@ -1584,20 +1672,49 @@
         }
     }
 
-    async function reindexDocument(id) {
-        alertify.message(t('indexing', 'Indexing...'), 2);
-        try {
-            const data = await apiFetch(`/api/knowledge/documents/${id}/index`, { method: 'POST' });
-            const doc = data.document || {};
-            if (doc.status === 'failed') {
-                alertify.error(t('knowledge_index_failed', 'Indexing failed: ') + (doc.error || ''));
-            } else {
-                alertify.success(t('knowledge_indexed', 'Document indexed.'));
+    let kbPollTimer = null;
+    let kbPollTicks = 0;
+
+    function startKnowledgePolling() {
+        if (kbPollTimer) return;
+        kbPollTicks = 0;
+
+        kbPollTimer = setInterval(async () => {
+            const baseId = state.knowledge.activeId;
+            if (!baseId) {
+                clearInterval(kbPollTimer);
+                kbPollTimer = null;
+                return;
             }
+
+            kbPollTicks += 1;
+            if (kbPollTicks > 75) {
+                clearInterval(kbPollTimer);
+                kbPollTimer = null;
+                loadKnowledge();
+                return;
+            }
+
+            await loadKnowledgeDocs(false, state.knowledge.docs.offset);
+
+            const busy = state.knowledge.docs.items.some((doc) => doc.status === 'queued' || doc.status === 'indexing');
+            if (!busy) {
+                clearInterval(kbPollTimer);
+                kbPollTimer = null;
+                loadKnowledge();
+            }
+        }, 4000);
+    }
+
+    async function reindexDocument(id) {
+        try {
+            await apiFetch(`/api/knowledge/documents/${id}/index`, { method: 'POST' });
+            alertify.success(t('status_queued', 'Queued'));
+            await loadKnowledgeDocs(false, state.knowledge.docs.offset);
+            startKnowledgePolling();
         } catch (err) {
             alertify.error(err.message);
         }
-        await loadKnowledge();
     }
 
     function deleteKnowledgeDocument(id) {
@@ -1892,6 +2009,9 @@
         if (tabKey === 'embeddings_ocr' && state.user?.role === 'admin') {
             loadKnowledgeSettings();
         }
+        if (tabKey === 'interface' && state.user?.role === 'admin') {
+            loadAdminConfig();
+        }
         if (tabKey === 'users' && state.user?.role === 'admin') {
             loadAdminUsers(true);
         }
@@ -2024,6 +2144,188 @@
         }
     }
 
+    const THEME_PRESETS = {
+        default: ['#2684FF', '#1A73E8'],
+        ocean: ['#0EA5E9', '#0284C7'],
+        violet: ['#8B5CF6', '#7C3AED'],
+        emerald: ['#10B981', '#059669'],
+        rose: ['#F43F5E', '#E11D48'],
+        amber: ['#F59E0B', '#D97706'],
+    };
+    const SUGGESTION_ICONS = [
+        'bi-image', 'bi-code-slash', 'bi-layers', 'bi-lightbulb', 'bi-graph-up',
+        'bi-translate', 'bi-journal-bookmark', 'bi-search', 'bi-pencil-square',
+        'bi-stars', 'bi-globe2', 'bi-mortarboard',
+    ];
+
+    function applyThemeColors(accent, hover) {
+        document.documentElement.style.setProperty('--ec-accent', accent);
+        document.documentElement.style.setProperty('--ec-accent-hover', hover);
+        const styleEl = document.getElementById('ecThemeColors');
+        if (styleEl) {
+            styleEl.textContent = `:root{--ec-accent:${accent};--ec-accent-hover:${hover};}`;
+        }
+        updateThemePreview(accent, hover);
+    }
+
+    function updateThemePreview(accent, hover) {
+        if (!el.adminThemePreview) return;
+        const dot = el.adminThemePreview.querySelector('.ec-theme-dot');
+        const chip = el.adminThemePreview.querySelector('.ec-theme-chip');
+        if (dot) dot.style.background = accent;
+        if (chip) {
+            chip.style.color = accent;
+            chip.style.borderColor = accent;
+        }
+        const btn = el.adminThemePreview.querySelector('.btn');
+        if (btn) btn.style.background = hover;
+    }
+
+    function renderInterfaceSettings() {
+        if (!el.adminWelcomeTitle) return;
+        const p = state.adminPlatform || {};
+
+        el.adminWelcomeTitle.value = p.welcome_title || '';
+        if (el.adminWelcomeAnimation) el.adminWelcomeAnimation.checked = p.welcome_animation !== false;
+        if (el.adminSuggestionsEnabled) el.adminSuggestionsEnabled.checked = p.suggestions_enabled !== false;
+
+        const preset = p.theme_preset || 'default';
+        if (el.adminThemePreset) el.adminThemePreset.value = preset;
+        if (el.adminThemeAccent) el.adminThemeAccent.value = p.theme_accent || '#2684FF';
+        if (el.adminThemeAccentHover) el.adminThemeAccentHover.value = p.theme_accent_hover || '#1A73E8';
+        updateThemePreview(
+            el.adminThemeAccent?.value || '#2684FF',
+            el.adminThemeAccentHover?.value || '#1A73E8'
+        );
+
+        renderSuggestionEditors(Array.isArray(p.suggestions) ? p.suggestions : []);
+    }
+
+    function renderSuggestionEditors(items) {
+        if (!el.adminSuggestionsList) return;
+        el.adminSuggestionsList.innerHTML = '';
+        items.slice(0, 6).forEach((item) => addSuggestionEditor(item));
+        updateAddSuggestionState();
+    }
+
+    function addSuggestionEditor(item = {}) {
+        if (!el.adminSuggestionsList) return;
+        if (el.adminSuggestionsList.children.length >= 6) return;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'ec-provider-card mb-2';
+        wrapper.dataset.suggestion = '1';
+
+        const iconOptions = SUGGESTION_ICONS.map((icon) => {
+            const selected = String(item.icon || 'bi-image') === icon ? 'selected' : '';
+            return `<option value="${icon}" ${selected}>${icon.replace('bi-', '')}</option>`;
+        }).join('');
+
+        wrapper.innerHTML = `
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <label class="form-check m-0 small">
+                    <input class="form-check-input me-2" type="checkbox" data-suggestion-field="enabled" ${item.enabled !== false ? 'checked' : ''}>
+                    ${R.escapeHtml(t('enabled', 'Enabled'))}
+                </label>
+                <button type="button" class="ec-icon-btn" data-suggestion-remove="1" title="${R.escapeHtml(t('delete', 'Delete'))}">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <label class="ec-label">${R.escapeHtml(t('suggestion_title', 'Suggestion title'))}</label>
+                    <input type="text" class="form-control form-control-sm ec-input" data-suggestion-field="title" maxlength="80" value="${R.escapeHtml(item.title || '')}">
+                </div>
+                <div class="col-md-3">
+                    <label class="ec-label">${R.escapeHtml(t('icon', 'Icon'))}</label>
+                    <select class="form-select form-select-sm ec-input" data-suggestion-field="icon">${iconOptions}</select>
+                </div>
+                <div class="col-md-4">
+                    <label class="ec-label">${R.escapeHtml(t('suggestion_prompt', 'Prompt'))}</label>
+                    <input type="text" class="form-control form-control-sm ec-input" data-suggestion-field="prompt" maxlength="500" value="${R.escapeHtml(item.prompt || '')}">
+                </div>
+            </div>
+        `;
+
+        wrapper.querySelector('[data-suggestion-remove]')?.addEventListener('click', () => {
+            wrapper.remove();
+            updateAddSuggestionState();
+        });
+
+        el.adminSuggestionsList.appendChild(wrapper);
+        updateAddSuggestionState();
+    }
+
+    function updateAddSuggestionState() {
+        if (!el.adminAddSuggestionBtn || !el.adminSuggestionsList) return;
+        el.adminAddSuggestionBtn.disabled = el.adminSuggestionsList.children.length >= 6;
+    }
+
+    function collectSuggestions() {
+        if (!el.adminSuggestionsList) return [];
+        const out = [];
+        el.adminSuggestionsList.querySelectorAll('[data-suggestion]').forEach((row) => {
+            const title = (row.querySelector('[data-suggestion-field="title"]')?.value || '').trim();
+            const prompt = (row.querySelector('[data-suggestion-field="prompt"]')?.value || '').trim();
+            const icon = row.querySelector('[data-suggestion-field="icon"]')?.value || 'bi-image';
+            const enabled = Boolean(row.querySelector('[data-suggestion-field="enabled"]')?.checked);
+            if (title !== '' && prompt !== '') {
+                out.push({ title, prompt, icon, enabled });
+            }
+        });
+        return out;
+    }
+
+    async function saveInterfaceSettings() {
+        const accent = el.adminThemeAccent?.value || '#2684FF';
+        const hover = el.adminThemeAccentHover?.value || '#1A73E8';
+        const title = (el.adminWelcomeTitle?.value || '').trim();
+        const suggestions = collectSuggestions();
+
+        try {
+            await apiFetch('/api/admin/platform', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    welcome_title: title,
+                    welcome_animation: Boolean(el.adminWelcomeAnimation?.checked),
+                    suggestions_enabled: Boolean(el.adminSuggestionsEnabled?.checked),
+                    suggestions,
+                    theme_preset: el.adminThemePreset?.value || 'default',
+                    theme_accent: accent,
+                    theme_accent_hover: hover,
+                }),
+            });
+
+            state.adminPlatform.welcome_title = title;
+            state.adminPlatform.welcome_animation = Boolean(el.adminWelcomeAnimation?.checked);
+            state.adminPlatform.suggestions_enabled = Boolean(el.adminSuggestionsEnabled?.checked);
+            state.adminPlatform.suggestions = suggestions;
+            state.adminPlatform.theme_preset = el.adminThemePreset?.value || 'default';
+            state.adminPlatform.theme_accent = accent;
+            state.adminPlatform.theme_accent_hover = hover;
+
+            applyThemeColors(accent, hover);
+
+            state.welcomeCustom = title !== '';
+            state.welcomeTitle = title !== '' ? title : (state.i18n.welcome_title || state.welcomeTitle);
+            state.suggestionsCustom = true;
+            state.suggestions = Boolean(el.adminSuggestionsEnabled?.checked)
+                ? suggestions.filter((s) => s.enabled)
+                : [];
+
+            if (el.welcomeTitleEl) el.welcomeTitleEl.textContent = state.welcomeTitle;
+            renderSuggestions();
+
+            const animate = Boolean(el.adminWelcomeAnimation?.checked);
+            el.welcomeTitleEl?.classList.toggle('is-animated', animate);
+            el.suggestionsList?.classList.toggle('is-animated', animate);
+
+            alertify.success(t('saved_success', 'Saved'));
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
     function renderAdminPlatform() {
         const p = state.adminPlatform || {};
         if (el.adminSiteName) el.adminSiteName.value = p.site_name || 'PHP WebUI';
@@ -2051,6 +2353,7 @@
             });
         }
         loadAdminUsers();
+        renderInterfaceSettings();
         if (el.adminExternalApiEnabled) el.adminExternalApiEnabled.checked = Boolean(p.external_api_enabled);
         if (el.adminApiKeyPrefix) el.adminApiKeyPrefix.textContent = p.external_api_key_prefix || '—';
         if (el.adminExternalApiEndpoint) {
@@ -2402,6 +2705,20 @@
         });
 
         el.kbUploadBtn?.addEventListener('click', () => el.kbFileInput?.click());
+        el.kbProcessQueueBtn?.addEventListener('click', async () => {
+            try {
+                const data = await apiFetch('/api/knowledge/process-queue', { method: 'POST' });
+                if (!Number(data.processed)) {
+                    alertify.message(t('no_results', 'No results'), 2);
+                } else {
+                    alertify.success(t('status_ready', 'Ready'));
+                }
+                await loadKnowledgeDocs(false, state.knowledge.docs.offset);
+                startKnowledgePolling();
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
         el.kbFileInput?.addEventListener('change', async () => {
             const files = Array.from(el.kbFileInput.files || []);
             el.kbFileInput.value = '';
@@ -2413,16 +2730,13 @@
                 form.append('kb_id', String(baseId));
                 form.append('file', file);
                 try {
-                    const created = await apiFetch('/api/knowledge/documents', { method: 'POST', body: form });
-                    const doc = created.document || {};
-                    if (doc.id) {
-                        await reindexDocument(doc.id);
-                    }
+                    await apiFetch('/api/knowledge/documents', { method: 'POST', body: form });
                 } catch (err) {
                     alertify.error(err.message);
                 }
             }
             await loadKnowledge();
+            startKnowledgePolling();
         });
 
         el.kbDeleteBtn?.addEventListener('click', () => {
@@ -2449,17 +2763,16 @@
         let kbDocSearchTimer = null;
         el.kbDocSearch?.addEventListener('input', () => {
             state.knowledge.docQuery = el.kbDocSearch.value.trim();
-            state.knowledge.docPage = 0;
             clearTimeout(kbDocSearchTimer);
-            kbDocSearchTimer = setTimeout(() => renderKnowledge(), 250);
+            kbDocSearchTimer = setTimeout(() => loadKnowledgeDocs(true), 250);
         });
         el.kbDocsPrev?.addEventListener('click', () => {
-            state.knowledge.docPage = Math.max(0, state.knowledge.docPage - 1);
-            renderKnowledge();
+            const docs = state.knowledge.docs;
+            loadKnowledgeDocs(false, Math.max(0, docs.offset - docs.limit));
         });
         el.kbDocsNext?.addEventListener('click', () => {
-            state.knowledge.docPage += 1;
-            renderKnowledge();
+            const docs = state.knowledge.docs;
+            loadKnowledgeDocs(false, docs.offset + docs.limit);
         });
 
         let kbPreviewTimer = null;
@@ -2498,6 +2811,26 @@
         });
 
         el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
+
+        el.adminAddSuggestionBtn?.addEventListener('click', () => addSuggestionEditor({ enabled: true }));
+        el.saveInterfaceBtn?.addEventListener('click', saveInterfaceSettings);
+        el.adminThemePreset?.addEventListener('change', () => {
+            const colors = THEME_PRESETS[el.adminThemePreset.value];
+            if (colors) {
+                if (el.adminThemeAccent) el.adminThemeAccent.value = colors[0];
+                if (el.adminThemeAccentHover) el.adminThemeAccentHover.value = colors[1];
+                updateThemePreview(colors[0], colors[1]);
+            }
+        });
+        [el.adminThemeAccent, el.adminThemeAccentHover].forEach((input) => {
+            input?.addEventListener('input', () => {
+                if (el.adminThemePreset) el.adminThemePreset.value = 'custom';
+                updateThemePreview(
+                    el.adminThemeAccent?.value || '#2684FF',
+                    el.adminThemeAccentHover?.value || '#1A73E8'
+                );
+            });
+        });
 
         let adminUserSearchTimer = null;
         el.adminUserSearchInput?.addEventListener('input', () => {
@@ -2559,16 +2892,15 @@
         });
         el.sendBtn?.addEventListener('click', sendPrompt);
 
-        document.querySelectorAll('[data-suggest]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const idx = btn.getAttribute('data-suggest');
-                const promptText = t(`suggest_${idx}_prompt`, '');
-                if (promptText && el.promptInput) {
-                    el.promptInput.value = promptText;
-                    autoResizeTextarea();
-                    el.promptInput.focus();
-                }
-            });
+        el.suggestionsList?.addEventListener('click', (event) => {
+            const btn = event.target.closest('[data-prompt]');
+            if (!btn || !el.promptInput) return;
+            const prompt = btn.getAttribute('data-prompt') || '';
+            if (prompt !== '') {
+                el.promptInput.value = prompt;
+                autoResizeTextarea();
+                el.promptInput.focus();
+            }
         });
 
         // Mode dropdown toggle & outside click close
@@ -2893,7 +3225,7 @@
 
                 const roleTd = document.createElement('td');
                 const roleSelect = document.createElement('select');
-                roleSelect.className = 'form-select form-select-sm ec-select-compact';
+                roleSelect.className = 'form-select form-select-sm ec-input ec-select-compact';
                 roleSelect.disabled = isSelf;
                 ['user', 'admin'].forEach((role) => {
                     const opt = document.createElement('option');
@@ -2972,6 +3304,7 @@
         applyTheme(state.settings.theme);
         applyFont(state.settings.font);
         applyGuestUi();
+        renderSuggestions();
         placeComposerInWelcome();
         syncSidebarUI();
         renderModeDropdown();

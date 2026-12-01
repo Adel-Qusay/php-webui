@@ -32,6 +32,10 @@ phpstan.neon.local
 /storage/knowledge/*
 !/storage/knowledge/.gitkeep
 
+# Cache
+/storage/cache/*
+!/storage/cache/.gitkeep
+
 # OS junk
 .DS_Store
 Thumbs.db

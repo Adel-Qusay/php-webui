@@ -33,6 +33,7 @@ $faviconSrc = !empty($branding['has_favicon'])
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/alertifyjs@1.14.0/build/css/alertify.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/atom-one-dark.min.css">
     <link rel="stylesheet" href="<?= $esc($basePath) ?>/assets/css/app.css">
+    <style id="ecThemeColors">:root{--ec-accent:<?= $esc($themeAccent) ?>;--ec-accent-hover:<?= $esc($themeAccentHover) ?>;}</style>
     <style id="dynamicFontStyle">:root { --ec-font-family: <?= $fontCss ?>; }</style>
 </head>
 <body>
@@ -108,21 +109,15 @@ $faviconSrc = !empty($branding['has_favicon'])
             <!-- Empty / Welcome Home State -->
             <section class="ec-welcome-stage" id="welcomeStage">
                 <div class="ec-welcome-inner">
-                    <h1 class="ec-welcome-title" data-i18n="welcome_title"><?= $esc($i18n['welcome_title']) ?></h1>
+                    <h1 class="ec-welcome-title<?= !empty($welcomeAnimation) ? ' is-animated' : '' ?>" id="welcomeTitle"><?= $esc($welcomeTitle) ?></h1>
                     <div id="welcomeComposerSlot"></div>
-                    <div class="ec-suggestions" id="suggestionsList">
-                        <button type="button" class="ec-suggestion-item" data-suggest="1">
-                            <i class="bi bi-image"></i>
-                            <span data-i18n="suggest_1_title"><?= $esc($i18n['suggest_1_title']) ?></span>
-                        </button>
-                        <button type="button" class="ec-suggestion-item" data-suggest="2">
-                            <i class="bi bi-code-slash"></i>
-                            <span data-i18n="suggest_2_title"><?= $esc($i18n['suggest_2_title']) ?></span>
-                        </button>
-                        <button type="button" class="ec-suggestion-item" data-suggest="3">
-                            <i class="bi bi-layers"></i>
-                            <span data-i18n="suggest_3_title"><?= $esc($i18n['suggest_3_title']) ?></span>
-                        </button>
+                    <div class="ec-suggestions<?= empty($suggestions) ? ' d-none' : '' ?><?= !empty($welcomeAnimation) ? ' is-animated' : '' ?>" id="suggestionsList">
+                        <?php foreach ($suggestions as $suggestion): ?>
+                            <button type="button" class="ec-suggestion-item" data-prompt="<?= $esc((string) $suggestion['prompt']) ?>">
+                                <i class="<?= $esc((string) $suggestion['icon']) ?>"></i>
+                                <span><?= $esc((string) $suggestion['title']) ?></span>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </section>

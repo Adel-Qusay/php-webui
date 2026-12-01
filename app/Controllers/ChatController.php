@@ -57,6 +57,12 @@ final class ChatController
             $lang = I18n::normalizeLang($_SESSION['guest_lang'] ?? 'en');
             $dir = I18n::dir($lang);
             $i18n = I18n::all($lang);
+            $ui = $this->interfaceSettings($lang);
+            $welcomeTitle = $ui['title'];
+            $welcomeAnimation = $ui['animation'];
+            $suggestions = $ui['suggestions'];
+            $themeAccent = $ui['accent'];
+            $themeAccentHover = $ui['accent_hover'];
             $needsSetup = $this->userModel->countUsers() === 0;
             $allowRegistration = !empty($this->config['allow_registration']);
             $guestEnabled = !$needsSetup && empty($branding['maintenance_mode']) && $this->guestEnabled();
@@ -118,6 +124,13 @@ final class ChatController
                 'guest' => true,
                 'guestQuota' => $guestQuotaInfo,
                 'loginUrl' => $loginUrl,
+                'welcomeTitle' => $welcomeTitle,
+                'welcomeCustom' => $ui['custom_title'],
+                'welcomeAnimation' => $welcomeAnimation,
+                'suggestions' => $suggestions,
+                'suggestionsCustom' => $ui['suggestions_custom'],
+                'themeAccent' => $themeAccent,
+                'themeAccentHover' => $themeAccentHover,
             ];
 
             require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'layouts' . DIRECTORY_SEPARATOR . 'main.php';
@@ -128,6 +141,12 @@ final class ChatController
         $lang = I18n::normalizeLang((string) $settings['language']);
         $dir = I18n::dir($lang);
         $i18n = I18n::all($lang);
+        $ui = $this->interfaceSettings($lang);
+        $welcomeTitle = $ui['title'];
+        $welcomeAnimation = $ui['animation'];
+        $suggestions = $ui['suggestions'];
+        $themeAccent = $ui['accent'];
+        $themeAccentHover = $ui['accent_hover'];
 
         if (!empty($branding['maintenance_mode']) && ($user['role'] ?? '') !== 'admin') {
             require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'auth' . DIRECTORY_SEPARATOR . 'maintenance.php';
@@ -157,6 +176,13 @@ final class ChatController
             'conversationsTotal' => $initialConversations['total'],
             'providers' => $activeProviders,
             'modes' => $modes,
+            'welcomeTitle' => $welcomeTitle,
+            'welcomeCustom' => $ui['custom_title'],
+            'welcomeAnimation' => $welcomeAnimation,
+            'suggestions' => $suggestions,
+            'suggestionsCustom' => $ui['suggestions_custom'],
+            'themeAccent' => $themeAccent,
+            'themeAccentHover' => $themeAccentHover,
         ];
 
         require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'layouts' . DIRECTORY_SEPARATOR . 'main.php';
@@ -182,6 +208,94 @@ final class ChatController
         $mode = $this->appSettingsModel->get('guest_mode_key', $default);
 
         return in_array($mode, $this->config['modes'], true) ? $mode : 'fast';
+    }
+
+    /**
+     * @return array{title:string, custom_title:bool, animation:bool, suggestions:array<int,array<string,mixed>>, suggestions_custom:bool, accent:string, accent_hover:string}
+     */
+    private function interfaceSettings(string $lang): array
+    {
+        $i18n = I18n::all($lang);
+
+        $title = trim((string) $this->appSettingsModel->get('welcome_title', ''));
+        $customTitle = $title !== '';
+        if (!$customTitle) {
+            $title = (string) ($i18n['welcome_title'] ?? "What's on the agenda today?");
+        }
+
+        $animation = $this->appSettingsModel->get('welcome_animation', '1') === '1';
+        $suggestionsEnabled = $this->appSettingsModel->get('suggestions_enabled', '1') === '1';
+
+        $defaults = [];
+        $defaultIcons = ['bi-image', 'bi-code-slash', 'bi-layers'];
+        for ($i = 1; $i <= 3; $i++) {
+            $defaults[] = [
+                'title' => (string) ($i18n['suggest_' . $i . '_title'] ?? ''),
+                'prompt' => (string) ($i18n['suggest_' . $i . '_prompt'] ?? ''),
+                'icon' => $defaultIcons[$i - 1],
+                'enabled' => true,
+            ];
+        }
+
+        $suggestions = [];
+        $custom = false;
+        $raw = (string) $this->appSettingsModel->get('suggestions_json', '');
+        if ($raw === '[]') {
+            $custom = true;
+        } elseif ($raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                foreach (array_slice($decoded, 0, 6) as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $sTitle = trim((string) ($item['title'] ?? ''));
+                    $sPrompt = trim((string) ($item['prompt'] ?? ''));
+                    $icon = (string) ($item['icon'] ?? 'bi-image');
+                    if (!preg_match('/^bi-[a-z0-9-]{1,40}$/', $icon)) {
+                        $icon = 'bi-image';
+                    }
+                    if ($sTitle === '' || $sPrompt === '') {
+                        continue;
+                    }
+                    $custom = true;
+                    $suggestions[] = [
+                        'title' => mb_substr($sTitle, 0, 80, 'UTF-8'),
+                        'prompt' => mb_substr($sPrompt, 0, 500, 'UTF-8'),
+                        'icon' => $icon,
+                        'enabled' => !empty($item['enabled']),
+                    ];
+                }
+            }
+        }
+
+        if (!$custom) {
+            $suggestions = $defaults;
+        }
+
+        $suggestions = array_values(array_filter($suggestions, static fn (array $s): bool => !empty($s['enabled'])));
+        if (!$suggestionsEnabled) {
+            $suggestions = [];
+        }
+
+        $accent = (string) $this->appSettingsModel->get('theme_accent', '#2684FF');
+        $accentHover = (string) $this->appSettingsModel->get('theme_accent_hover', '#1A73E8');
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
+            $accent = '#2684FF';
+        }
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accentHover)) {
+            $accentHover = '#1A73E8';
+        }
+
+        return [
+            'title' => $title,
+            'custom_title' => $customTitle,
+            'animation' => $animation,
+            'suggestions' => $suggestions,
+            'suggestions_custom' => $custom,
+            'accent' => $accent,
+            'accent_hover' => $accentHover,
+        ];
     }
 
     public function listConversations(): void

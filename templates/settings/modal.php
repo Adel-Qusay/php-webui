@@ -44,6 +44,10 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 <i class="bi bi-cpu-fill"></i>
                                 <span data-i18n="embeddings_ocr"><?= $esc($i18n['embeddings_ocr']) ?></span>
                             </button>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="interface">
+                                <i class="bi bi-palette"></i>
+                                <span data-i18n="interface"><?= $esc($i18n['interface']) ?></span>
+                            </button>
                             <button type="button" class="ec-settings-tab" data-settings-tab="users">
                                 <i class="bi bi-people"></i>
                                 <span data-i18n="users"><?= $esc($i18n['users']) ?></span>
@@ -296,7 +300,71 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 </div>
                             </div>
                         </div>
-                                            <!-- Platform (Admin only) -->
+                                            <!-- Interface (Admin only) -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="interface">
+                            <div class="ec-admin-list">
+                                <div class="ec-provider-card">
+                                    <div class="fw-semibold small mb-2" data-i18n="welcome_section"><?= $esc($i18n['welcome_section']) ?></div>
+                                    <div class="mb-3">
+                                        <label class="ec-label" for="adminWelcomeTitle" data-i18n="welcome_title"><?= $esc($i18n['welcome_title']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" id="adminWelcomeTitle" maxlength="120" placeholder="<?= $esc($i18n['welcome_title']) ?>">
+                                        <div class="form-text small text-secondary"><?= $esc($i18n['welcome_title_hint']) ?></div>
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="ec-setting-name" data-i18n="welcome_animation"><?= $esc($i18n['welcome_animation']) ?></span>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="adminWelcomeAnimation">
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <span class="ec-setting-name" data-i18n="suggestions_enabled"><?= $esc($i18n['suggestions_enabled']) ?></span>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="adminSuggestionsEnabled">
+                                        </div>
+                                    </div>
+                                    <div id="adminSuggestionsList" class="ec-admin-list"></div>
+                                    <button type="button" class="btn btn-sm ec-btn-outline mt-2" id="adminAddSuggestionBtn">
+                                        <i class="bi bi-plus-lg"></i> <span data-i18n="add_suggestion"><?= $esc($i18n['add_suggestion']) ?></span>
+                                    </button>
+                                </div>
+
+                                <div class="ec-provider-card">
+                                    <div class="fw-semibold small mb-2" data-i18n="theme_colors"><?= $esc($i18n['theme_colors']) ?></div>
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="adminThemePreset" data-i18n="theme_preset"><?= $esc($i18n['theme_preset']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="adminThemePreset">
+                                                <option value="default" data-i18n="preset_default"><?= $esc($i18n['preset_default']) ?></option>
+                                                <option value="ocean" data-i18n="preset_ocean"><?= $esc($i18n['preset_ocean']) ?></option>
+                                                <option value="violet" data-i18n="preset_violet"><?= $esc($i18n['preset_violet']) ?></option>
+                                                <option value="emerald" data-i18n="preset_emerald"><?= $esc($i18n['preset_emerald']) ?></option>
+                                                <option value="rose" data-i18n="preset_rose"><?= $esc($i18n['preset_rose']) ?></option>
+                                                <option value="amber" data-i18n="preset_amber"><?= $esc($i18n['preset_amber']) ?></option>
+                                                <option value="custom" data-i18n="preset_custom"><?= $esc($i18n['preset_custom']) ?></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="adminThemeAccent" data-i18n="accent_color"><?= $esc($i18n['accent_color']) ?></label>
+                                            <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccent" value="#2684FF">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="adminThemeAccentHover" data-i18n="accent_hover"><?= $esc($i18n['accent_hover']) ?></label>
+                                            <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccentHover" value="#1A73E8">
+                                        </div>
+                                    </div>
+                                    <div class="ec-theme-preview mt-3" id="adminThemePreview">
+                                        <span class="ec-theme-dot"></span>
+                                        <span class="ec-theme-chip">Aa</span>
+                                        <button type="button" class="btn btn-sm ec-btn-accent" tabindex="-1" data-i18n="preview"><?= $esc($i18n['preview']) ?></button>
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-3">
+                                        <button type="button" class="btn btn-sm ec-btn-accent" id="saveInterfaceBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Platform (Admin only) -->
                         <div class="ec-settings-pane d-none" data-settings-pane="platform">
                             <div class="ec-admin-list">
                             <div class="ec-provider-card">
@@ -402,14 +470,14 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                             <div class="ec-provider-card">
                                 <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
                                     <div class="fw-semibold small" data-i18n="users"><?= $esc($i18n['users']) ?></div>
-                                    <input type="search" id="adminUserSearchInput" class="form-control form-control-sm ec-input" style="max-width:240px" placeholder="<?= $esc($i18n['search_chats']) ?>">
+                                    <input type="search" id="adminUserSearchInput" class="form-control form-control-sm ec-input" style="max-width:240px" placeholder="<?= $esc($i18n['search']) ?>">
                                 </div>
                                 <div id="adminUsersList" class="ec-admin-list"></div>
                                 <div class="d-flex align-items-center justify-content-between mt-2">
                                     <div class="small text-secondary" id="adminUsersMeta"></div>
                                     <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersPrev">?</button>
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersNext">?</button>
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersPrev" aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersNext" aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
                                     </div>
                                 </div>
                             </div>
@@ -437,8 +505,8 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                 </div>
                 <div id="libraryListBody"></div>
                 <div class="d-flex justify-content-between align-items-center mt-2">
-                    <button type="button" class="btn btn-sm ec-btn-outline" id="libraryPrev" disabled>‹</button>
-                    <button type="button" class="btn btn-sm ec-btn-outline" id="libraryNext" disabled>›</button>
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="libraryPrev" disabled aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" class="btn btn-sm ec-btn-outline" id="libraryNext" disabled aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
                 </div>
             </div>
         </div>
