@@ -138,7 +138,7 @@ final class ChatController
             : 'Inter';
         $fontCss = $this->config['fonts'][$font];
 
-        $initialConversations = $this->conversationModel->listForUser((int) $user['id'], 15, 0, '');
+        $initialConversations = $this->conversationModel->listForUser((int) $user['id'], 20, 0, '');
         $activeProviders = $this->providerModel->listActiveForChat();
         $modes = $this->providerModel->listModes();
         $fontsList = array_keys($this->config['fonts']);
@@ -191,7 +191,7 @@ final class ChatController
             return;
         }
 
-        $limit = isset($_GET['limit']) ? max(1, min(100, (int) $_GET['limit'])) : 15;
+        $limit = isset($_GET['limit']) ? max(1, min(100, (int) $_GET['limit'])) : 20;
         $offset = isset($_GET['offset']) ? max(0, (int) $_GET['offset']) : 0;
         $search = isset($_GET['q']) ? InputValidator::cleanString((string) $_GET['q'], 120, true, 'search') : '';
 

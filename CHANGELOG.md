@@ -48,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Admin panel: branding (logo/favicon/footer), providers and encrypted keys, model/mode mapping, user management, maintenance mode, statistics, and external REST API with a rotatable bearer token.
 - Provider capabilities (chat / embeddings / OCR) so embedding and OCR providers never appear in the chat model list.
 - Reorganized settings tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Users, Platform, API & Security, Statistics.
+- Statistics now include RAG metrics: knowledge bases, documents, indexed pages, chunks, embedding coverage, grounded answers, citations, storage, failed documents, and top cited documents.
+- Sidebar conversations are grouped by creation date (Pinned / Today / Yesterday / Previous 7 / 30 days / Older) with a load-more control.
 - Responsive tables with search and pagination for knowledge documents, the file library, and users (server-side pagination for large user lists).
 - Knowledge base permissions: shared bases writable by admins, personal bases isolated per user, and no knowledge access for guests.
 - Security layer: PDO prepared statements, CSRF protection, hardened sessions, encrypted provider keys (Sodium/AES-256-GCM), SSRF guard with DNS pinning, rate limiting, and CSP/security headers.

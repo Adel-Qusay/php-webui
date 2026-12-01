@@ -93,7 +93,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Sandboxed HTML preview**: render `html`, `svg`, and `xml` code blocks inside an isolated iframe (no scripts, no same-origin access).
 - **Multimodal input**: attach images (vision models), PDFs, and text/CSV/JSON documents, with a per-user file library.
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
-- **Searchable history** with rename, delete, export to Markdown or JSON, and **pin/bookmark** conversations to keep them on top.
+- **Searchable history** grouped by creation date (Today, Yesterday, Previous 7/30 days, Older) with **load more**, rename, delete, export to Markdown or JSON, and **pin/bookmark** conversations to keep them on top.
 - **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
 
 ### Knowledge base & RAG
@@ -113,7 +113,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **5 configurable modes** — `Fast`, `Build`, `Auto`, `Expert`, `Heavy` — each mapped to a provider, model, temperature, and system prompt.
 - **Per-chat overrides**: users can pick a different active provider/model for a single conversation.
 - **Global system prompt** guardrails applied before modes and API calls (caller-supplied system messages are ignored).
-- **Token and speed accounting** per message, plus usage statistics in the admin panel.
+- **Token and speed accounting** per message, plus usage statistics in the admin panel — including RAG metrics: knowledge bases, documents, indexed pages, chunks, embedding coverage, grounded answers, citations, and storage size.
 
 ### Administration
 

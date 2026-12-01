@@ -505,14 +505,149 @@
     // =========================================================================
     // Conversations Sidebar
     // =========================================================================
+    function parseConversationDate(value) {
+        const raw = String(value || '').trim();
+        if (raw === '') return null;
+        let iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+        if (!/([zZ]|[+-]\d{2}:?\d{2})$/.test(iso)) {
+            iso += 'Z';
+        }
+        const date = new Date(iso);
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
     function sortConversations() {
         state.conversations.sort((a, b) => {
             const pinned = Number(b.is_pinned || 0) - Number(a.is_pinned || 0);
             if (pinned !== 0) return pinned;
-            const updated = String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
-            if (updated !== 0) return updated;
+            const created = String(b.created_at || '').localeCompare(String(a.created_at || ''));
+            if (created !== 0) return created;
             return Number(b.id) - Number(a.id);
         });
+    }
+
+    function groupConversations() {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+
+        const startOfYesterday = new Date(startOfToday);
+        startOfYesterday.setDate(startOfToday.getDate() - 1);
+
+        const start7 = new Date(startOfToday);
+        start7.setDate(startOfToday.getDate() - 7);
+
+        const start30 = new Date(startOfToday);
+        start30.setDate(startOfToday.getDate() - 30);
+
+        const groups = [
+            { key: 'pinned', label: t('pinned_chats', 'Pinned'), items: [] },
+            { key: 'today', label: t('today', 'Today'), items: [] },
+            { key: 'yesterday', label: t('yesterday', 'Yesterday'), items: [] },
+            { key: 'week', label: t('last_7_days', 'Previous 7 days'), items: [] },
+            { key: 'month', label: t('last_30_days', 'Previous 30 days'), items: [] },
+            { key: 'older', label: t('older', 'Older'), items: [] },
+        ];
+
+        state.conversations.forEach((conv) => {
+            if (Number(conv.is_pinned)) {
+                groups[0].items.push(conv);
+                return;
+            }
+
+            const date = parseConversationDate(conv.created_at);
+            if (date === null) {
+                groups[5].items.push(conv);
+            } else if (date >= startOfToday) {
+                groups[1].items.push(conv);
+            } else if (date >= startOfYesterday) {
+                groups[2].items.push(conv);
+            } else if (date >= start7) {
+                groups[3].items.push(conv);
+            } else if (date >= start30) {
+                groups[4].items.push(conv);
+            } else {
+                groups[5].items.push(conv);
+            }
+        });
+
+        return groups.filter((group) => group.items.length > 0);
+    }
+
+    function buildConversationRow(conv) {
+        const row = document.createElement('div');
+        row.className = `ec-chat-item${Number(conv.id) === Number(state.activeConversationId) ? ' is-active' : ''}${Number(conv.is_pinned) ? ' is-pinned' : ''}`;
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'ec-chat-item-title';
+        titleSpan.textContent = conv.title || 'New Chat';
+        titleSpan.title = conv.title || '';
+
+        const actions = document.createElement('div');
+        actions.className = 'ec-chat-item-actions';
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'ec-chat-action-btn';
+        pinBtn.title = Number(conv.is_pinned) ? t('unpin', 'Unpin') : t('pin', 'Pin');
+        pinBtn.innerHTML = Number(conv.is_pinned) ? '<i class="bi bi-pin-angle-fill"></i>' : '<i class="bi bi-pin-angle"></i>';
+        pinBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            try {
+                const data = await apiFetch(`/api/conversations/${conv.id}/pin`, {
+                    method: 'POST',
+                    body: JSON.stringify({ pinned: !Number(conv.is_pinned) }),
+                });
+                conv.is_pinned = data.pinned ? 1 : 0;
+                sortConversations();
+                renderConversationsList();
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
+
+        const exportBtn = document.createElement('button');
+        exportBtn.type = 'button';
+        exportBtn.className = 'ec-chat-action-btn';
+        exportBtn.title = 'Export Markdown';
+        exportBtn.innerHTML = '<i class="bi bi-download"></i>';
+        exportBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.open(apiUrl(`/api/conversations/${conv.id}/export?format=md`), '_blank', 'noopener');
+        });
+
+        const renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'ec-chat-action-btn';
+        renameBtn.title = t('rename', 'Rename');
+        renameBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+        renameBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            promptRenameConversation(conv);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'ec-chat-action-btn';
+        delBtn.title = t('delete', 'Delete');
+        delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+        delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            confirmDeleteConversation(conv);
+        });
+
+        actions.appendChild(pinBtn);
+        actions.appendChild(exportBtn);
+        actions.appendChild(renameBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(titleSpan);
+        row.appendChild(actions);
+
+        row.addEventListener('click', () => {
+            loadConversation(Number(conv.id));
+            if (isMobile()) closeMobileSidebar();
+        });
+
+        return row;
     }
 
     function renderConversationsList() {
@@ -525,92 +660,30 @@
             empty.textContent = t('no_chats', 'No conversations yet');
             el.chatList.appendChild(empty);
         } else {
-            state.conversations.forEach((conv) => {
-                const row = document.createElement('div');
-                row.className = `ec-chat-item${Number(conv.id) === Number(state.activeConversationId) ? ' is-active' : ''}${Number(conv.is_pinned) ? ' is-pinned' : ''}`;
+            groupConversations().forEach((group) => {
+                const label = document.createElement('div');
+                label.className = 'ec-chat-group-label';
+                label.textContent = group.label;
+                el.chatList.appendChild(label);
 
-                const titleSpan = document.createElement('span');
-                titleSpan.className = 'ec-chat-item-title';
-                titleSpan.textContent = conv.title || 'New Chat';
-                titleSpan.title = conv.title || '';
-
-                const actions = document.createElement('div');
-                actions.className = 'ec-chat-item-actions';
-
-                const pinBtn = document.createElement('button');
-                pinBtn.type = 'button';
-                pinBtn.className = 'ec-chat-action-btn';
-                pinBtn.title = Number(conv.is_pinned) ? t('unpin', 'Unpin') : t('pin', 'Pin');
-                pinBtn.innerHTML = Number(conv.is_pinned) ? '<i class="bi bi-pin-angle-fill"></i>' : '<i class="bi bi-pin-angle"></i>';
-                pinBtn.addEventListener('click', async (e) => {
-                    e.stopPropagation();
-                    try {
-                        const data = await apiFetch(`/api/conversations/${conv.id}/pin`, {
-                            method: 'POST',
-                            body: JSON.stringify({ pinned: !Number(conv.is_pinned) }),
-                        });
-                        conv.is_pinned = data.pinned ? 1 : 0;
-                        sortConversations();
-                        renderConversationsList();
-                    } catch (err) {
-                        alertify.error(err.message);
-                    }
+                group.items.forEach((conv) => {
+                    el.chatList.appendChild(buildConversationRow(conv));
                 });
-
-                const exportBtn = document.createElement('button');
-                exportBtn.type = 'button';
-                exportBtn.className = 'ec-chat-action-btn';
-                exportBtn.title = 'Export Markdown';
-                exportBtn.innerHTML = '<i class="bi bi-download"></i>';
-                exportBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    window.open(apiUrl(`/api/conversations/${conv.id}/export?format=md`), '_blank', 'noopener');
-                });
-
-                const renameBtn = document.createElement('button');
-                renameBtn.type = 'button';
-                renameBtn.className = 'ec-chat-action-btn';
-                renameBtn.title = t('rename', 'Rename');
-                renameBtn.innerHTML = '<i class="bi bi-pencil"></i>';
-                renameBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    promptRenameConversation(conv);
-                });
-
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'ec-chat-action-btn';
-                delBtn.title = t('delete', 'Delete');
-                delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
-                delBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    confirmDeleteConversation(conv);
-                });
-
-                actions.appendChild(pinBtn);
-                actions.appendChild(exportBtn);
-                actions.appendChild(renameBtn);
-                actions.appendChild(delBtn);
-                row.appendChild(titleSpan);
-                row.appendChild(actions);
-
-                row.addEventListener('click', () => {
-                    loadConversation(Number(conv.id));
-                    if (isMobile()) closeMobileSidebar();
-                });
-
-                el.chatList.appendChild(row);
             });
         }
 
-        const hasMore = state.conversations.length < state.conversationsTotal;
+        const remaining = Math.max(0, state.conversationsTotal - state.conversations.length);
+        const hasMore = remaining > 0;
         el.showMoreWrap?.classList.toggle('d-none', !hasMore);
+        if (el.showMoreBtn && hasMore) {
+            el.showMoreBtn.textContent = `${t('load_more', 'Load more')} (${remaining})`;
+        }
     }
 
     async function refreshConversations(append = false) {
         const offset = append ? state.conversations.length : 0;
         const q = encodeURIComponent(state.searchQuery);
-        const data = await apiFetch(`/api/conversations?limit=15&offset=${offset}&q=${q}`);
+        const data = await apiFetch(`/api/conversations?limit=20&offset=${offset}&q=${q}`);
         if (append) {
             state.conversations = state.conversations.concat(data.items || []);
         } else {
@@ -1843,6 +1916,13 @@
             `;
 
             const kb = Math.round(Number(u.files_bytes || 0) / 1024);
+            const fmtBytes = (bytes) => {
+                const n = Number(bytes || 0);
+                if (n >= 1073741824) return `${(n / 1073741824).toFixed(1)} GB`;
+                if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+                if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+                return `${n} B`;
+            };
             let html = `
                 <div class="fw-semibold small mb-1">${R.escapeHtml(t('your_activity', 'Your Activity'))}</div>
                 <div class="row g-2 mb-3">
@@ -1865,7 +1945,24 @@
                 html += `</div>`;
             }
 
+            const uRag = u.rag || {};
+            html += `
+                <div class="fw-semibold small mb-1 mt-3">${R.escapeHtml(t('rag_stats', 'Knowledge & RAG'))}</div>
+                <div class="row g-2 mb-3">
+                    ${statCard(t('rag_bases', 'Knowledge bases'), uRag.bases || 0)}
+                    ${statCard(t('rag_documents', 'Documents'), uRag.documents || 0)}
+                    ${statCard(t('rag_pages', 'Indexed pages'), uRag.pages || 0)}
+                    ${statCard(t('rag_chunks', 'Chunks'), uRag.chunks || 0)}
+                    ${statCard(t('rag_answers', 'Grounded answers'), uRag.answers || 0)}
+                    ${statCard(t('rag_citations', 'Citations'), uRag.citations || 0)}
+                    ${statCard(t('rag_coverage', 'Embedding coverage'), `${uRag.embedding_coverage || 0}%`)}
+                    ${statCard(t('rag_storage', 'Knowledge storage'), fmtBytes(uRag.storage_bytes || 0))}
+                    ${statCard(t('rag_strict', 'Strict mode'), uRag.strict ? t('enabled', 'Enabled') : t('disabled', 'Disabled'))}
+                </div>
+            `;
+
             if (p) {
+                const pRag = p.rag || {};
                 html += `
                     <div class="fw-semibold small mb-1">${R.escapeHtml(t('platform_stats', 'Platform Overview'))}</div>
                     <div class="row g-2">
@@ -1875,7 +1972,32 @@
                         ${statCard(t('stat_tokens', 'Total Tokens'), p.total_tokens || 0)}
                         ${statCard(t('stat_avg_speed', 'Avg Speed'), `${p.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
                     </div>
+
+                    <div class="fw-semibold small mb-1 mt-3">${R.escapeHtml(t('rag_stats', 'Knowledge & RAG'))}</div>
+                    <div class="row g-2 mb-3">
+                        ${statCard(t('rag_bases', 'Knowledge bases'), `${pRag.bases || 0} (${pRag.shared_bases || 0} ${t('shared', 'shared')})`)}
+                        ${statCard(t('rag_documents', 'Documents'), pRag.documents || 0)}
+                        ${statCard(t('rag_pages', 'Indexed pages'), pRag.pages || 0)}
+                        ${statCard(t('rag_chunks', 'Chunks'), pRag.chunks || 0)}
+                        ${statCard(t('rag_ocr_documents', 'OCR documents'), pRag.ocr_documents || 0)}
+                        ${statCard(t('rag_answers', 'Grounded answers'), pRag.answers || 0)}
+                        ${statCard(t('rag_citations', 'Citations'), pRag.citations || 0)}
+                        ${statCard(t('rag_coverage', 'Embedding coverage'), `${pRag.embedding_coverage || 0}%`)}
+                        ${statCard(t('rag_storage', 'Knowledge storage'), fmtBytes(pRag.storage_bytes || 0))}
+                        ${statCard(t('rag_failed', 'Failed documents'), pRag.failed || 0)}
+                    </div>
                 `;
+
+                if (Array.isArray(pRag.top_documents) && pRag.top_documents.length > 0) {
+                    html += `<div class="ec-provider-card mb-3"><div class="fw-semibold small mb-2">${R.escapeHtml(t('rag_top_documents', 'Top cited documents'))}</div>`;
+                    pRag.top_documents.forEach((doc) => {
+                        html += `<div class="d-flex justify-content-between small py-1 border-bottom border-secondary-subtle">
+                            <span class="text-truncate pe-2">${R.escapeHtml(doc.original_name || '')}</span>
+                            <span class="text-secondary flex-shrink-0">${Number(doc.citations || 0)}</span>
+                        </div>`;
+                    });
+                    html += `</div>`;
+                }
             }
 
             el.statsContainer.innerHTML = html;

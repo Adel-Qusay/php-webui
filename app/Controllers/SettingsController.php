@@ -558,6 +558,46 @@ final class SettingsController
         );
         $dailyStmt->execute([':uid' => $uid]);
 
+        // RAG usage for the current user
+        $ragBaseStmt = $this->pdo->prepare('SELECT COUNT(*) FROM knowledge_bases WHERE user_id = :uid');
+        $ragBaseStmt->execute([':uid' => $uid]);
+        $uRagBases = (int) $ragBaseStmt->fetchColumn();
+
+        $ragDocStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) AS docs,
+                    COALESCE(SUM(pages), 0) AS pages,
+                    COALESCE(SUM(size_bytes), 0) AS bytes,
+                    SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready,
+                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                    SUM(CASE WHEN status = 'indexing' THEN 1 ELSE 0 END) AS indexing
+             FROM kb_documents WHERE user_id = :uid"
+        );
+        $ragDocStmt->execute([':uid' => $uid]);
+        $uRagDocs = $ragDocStmt->fetch() ?: [];
+
+        $ragChunkStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) AS chunks,
+                    SUM(CASE WHEN c.embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded
+             FROM kb_chunks c
+             INNER JOIN kb_documents d ON d.id = c.document_id
+             WHERE d.user_id = :uid"
+        );
+        $ragChunkStmt->execute([':uid' => $uid]);
+        $uRagChunks = $ragChunkStmt->fetch() ?: [];
+
+        $ragSourceStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) AS citations, COUNT(DISTINCT s.message_id) AS answers
+             FROM message_sources s
+             INNER JOIN kb_chunks c ON c.id = s.chunk_id
+             INNER JOIN kb_documents d ON d.id = c.document_id
+             WHERE d.user_id = :uid"
+        );
+        $ragSourceStmt->execute([':uid' => $uid]);
+        $uRagSources = $ragSourceStmt->fetch() ?: [];
+
+        $uChunks = (int) ($uRagChunks['chunks'] ?? 0);
+        $uEmbedded = (int) ($uRagChunks['embedded'] ?? 0);
+
         $res = [
             'ok' => true,
             'user_stats' => [
@@ -572,6 +612,21 @@ final class SettingsController
                 'modes' => $modeStmt->fetchAll(),
                 'models' => $modelStmt->fetchAll(),
                 'daily' => $dailyStmt->fetchAll(),
+                'rag' => [
+                    'bases' => $uRagBases,
+                    'documents' => (int) ($uRagDocs['docs'] ?? 0),
+                    'pages' => (int) ($uRagDocs['pages'] ?? 0),
+                    'chunks' => $uChunks,
+                    'embedded_chunks' => $uEmbedded,
+                    'embedding_coverage' => $uChunks > 0 ? round($uEmbedded * 100 / $uChunks, 1) : 0.0,
+                    'citations' => (int) ($uRagSources['citations'] ?? 0),
+                    'answers' => (int) ($uRagSources['answers'] ?? 0),
+                    'storage_bytes' => (int) ($uRagDocs['bytes'] ?? 0),
+                    'ready' => (int) ($uRagDocs['ready'] ?? 0),
+                    'failed' => (int) ($uRagDocs['failed'] ?? 0),
+                    'indexing' => (int) ($uRagDocs['indexing'] ?? 0),
+                    'strict' => $this->appSettingsModel->get('rag_strict', '0') === '1',
+                ],
             ],
         ];
 
@@ -591,6 +646,37 @@ final class SettingsController
                  GROUP BY model_name ORDER BY cnt DESC LIMIT 5"
             )->fetchAll();
 
+            $pRagBases = (int) $this->pdo->query('SELECT COUNT(*) FROM knowledge_bases')->fetchColumn();
+            $pRagShared = (int) $this->pdo->query('SELECT COUNT(*) FROM knowledge_bases WHERE is_shared = 1')->fetchColumn();
+            $pRagDocs = $this->pdo->query(
+                "SELECT COUNT(*) AS docs,
+                        COALESCE(SUM(pages), 0) AS pages,
+                        COALESCE(SUM(size_bytes), 0) AS bytes,
+                        SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready,
+                        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                        SUM(CASE WHEN mime_type NOT LIKE 'text/%' THEN 1 ELSE 0 END) AS ocr_docs
+                 FROM kb_documents"
+            )->fetch() ?: [];
+            $pRagChunks = $this->pdo->query(
+                'SELECT COUNT(*) AS chunks,
+                        SUM(CASE WHEN embedding IS NOT NULL THEN 1 ELSE 0 END) AS embedded
+                 FROM kb_chunks'
+            )->fetch() ?: [];
+            $pRagSources = $this->pdo->query(
+                'SELECT COUNT(*) AS citations, COUNT(DISTINCT message_id) AS answers FROM message_sources'
+            )->fetch() ?: [];
+            $pTopDocs = $this->pdo->query(
+                "SELECT d.id, d.original_name, COUNT(s.id) AS citations
+                 FROM message_sources s
+                 INNER JOIN kb_chunks c ON c.id = s.chunk_id
+                 INNER JOIN kb_documents d ON d.id = c.document_id
+                 GROUP BY d.id, d.original_name
+                 ORDER BY citations DESC LIMIT 5"
+            )->fetchAll();
+
+            $pChunks = (int) ($pRagChunks['chunks'] ?? 0);
+            $pEmbedded = (int) ($pRagChunks['embedded'] ?? 0);
+
             $res['platform_stats'] = [
                 'users' => $pUsers,
                 'conversations' => $pConvs,
@@ -598,6 +684,22 @@ final class SettingsController
                 'total_tokens' => $pTokens,
                 'avg_tokens_per_sec' => $pAvgSpeed,
                 'top_models' => $pTopModels,
+                'rag' => [
+                    'bases' => $pRagBases,
+                    'shared_bases' => $pRagShared,
+                    'documents' => (int) ($pRagDocs['docs'] ?? 0),
+                    'pages' => (int) ($pRagDocs['pages'] ?? 0),
+                    'ocr_documents' => (int) ($pRagDocs['ocr_docs'] ?? 0),
+                    'ready' => (int) ($pRagDocs['ready'] ?? 0),
+                    'failed' => (int) ($pRagDocs['failed'] ?? 0),
+                    'chunks' => $pChunks,
+                    'embedded_chunks' => $pEmbedded,
+                    'embedding_coverage' => $pChunks > 0 ? round($pEmbedded * 100 / $pChunks, 1) : 0.0,
+                    'citations' => (int) ($pRagSources['citations'] ?? 0),
+                    'answers' => (int) ($pRagSources['answers'] ?? 0),
+                    'storage_bytes' => (int) ($pRagDocs['bytes'] ?? 0),
+                    'top_documents' => $pTopDocs,
+                ],
             ];
         }
 

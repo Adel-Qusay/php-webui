@@ -22,7 +22,7 @@ final class ConversationModel
                 'SELECT id, title, mode_key, provider_id, model_name, is_private, is_pinned, created_at, updated_at
                  FROM conversations
                  WHERE user_id = :uid AND title LIKE :q
-                 ORDER BY is_pinned DESC, updated_at DESC, id DESC
+                 ORDER BY is_pinned DESC, created_at DESC, id DESC
                  LIMIT :lim OFFSET :off'
             );
             $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
@@ -45,7 +45,7 @@ final class ConversationModel
                 'SELECT id, title, mode_key, provider_id, model_name, is_private, is_pinned, created_at, updated_at
                  FROM conversations
                  WHERE user_id = :uid
-                 ORDER BY is_pinned DESC, updated_at DESC, id DESC
+                 ORDER BY is_pinned DESC, created_at DESC, id DESC
                  LIMIT :lim OFFSET :off'
             );
             $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
