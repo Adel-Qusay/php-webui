@@ -356,6 +356,15 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                             <input class="form-check-input" type="checkbox" id="ragEnabledInput">
                                         </div>
                                     </div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="pe-3">
+                                            <div class="ec-setting-name" data-i18n="rag_strict"><?= $esc($i18n['rag_strict']) ?></div>
+                                            <div class="ec-setting-desc" data-i18n="rag_strict_hint"><?= $esc($i18n['rag_strict_hint']) ?></div>
+                                        </div>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" id="ragStrictInput">
+                                        </div>
+                                    </div>
                                     <div class="row g-2">
                                         <div class="col-md-4">
                                             <label class="ec-label" for="ragTopK" data-i18n="rag_top_k"><?= $esc($i18n['rag_top_k']) ?></label>

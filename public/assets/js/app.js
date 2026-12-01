@@ -157,6 +157,7 @@
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
         ragEnabledInput: document.getElementById('ragEnabledInput'),
+        ragStrictInput: document.getElementById('ragStrictInput'),
         ragEmbedProvider: document.getElementById('ragEmbedProvider'),
         ragEmbedModel: document.getElementById('ragEmbedModel'),
         ragEmbedDim: document.getElementById('ragEmbedDim'),
@@ -1349,6 +1350,7 @@
             state.knowledge.ragProviders = Array.isArray(s.providers) ? s.providers : [];
 
             if (el.ragEnabledInput) el.ragEnabledInput.checked = Boolean(s.rag_enabled);
+            if (el.ragStrictInput) el.ragStrictInput.checked = Boolean(s.rag_strict);
             if (el.ragEmbedModel) el.ragEmbedModel.value = s.embedding_model || '';
             if (el.ragEmbedDim) el.ragEmbedDim.value = String(s.embedding_dim ?? 0);
             if (el.ragOcrModel) el.ragOcrModel.value = s.ocr_model || '';
@@ -1394,6 +1396,7 @@
                 method: 'PUT',
                 body: JSON.stringify({
                     rag_enabled: Boolean(el.ragEnabledInput?.checked),
+                    rag_strict: Boolean(el.ragStrictInput?.checked),
                     embedding_provider_id: Number(el.ragEmbedProvider?.value || 0),
                     embedding_model: (el.ragEmbedModel?.value || '').trim(),
                     embedding_dim: Number(el.ragEmbedDim?.value || 0),

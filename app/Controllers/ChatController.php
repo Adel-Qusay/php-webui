@@ -396,6 +396,7 @@ final class ChatController
 
         $kbIds = $this->knowledgeService->conversationKbIds($convId);
         $rag = $this->knowledgeService->retrieve($kbIds, $newContent);
+        $strictBlocked = $this->knowledgeService->isStrict() && $kbIds !== [] && $rag['sources'] === [];
 
         $modeKey = isset($body['mode_key']) && in_array($body['mode_key'], $this->config['modes'], true)
             ? (string) $body['mode_key']
@@ -407,7 +408,7 @@ final class ChatController
             ? InputValidator::cleanString($body['model_name'], 120, true, 'model')
             : (string) $conv['model_name'];
 
-        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, $messageId, $rag['context'], $rag['sources']);
+        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, $messageId, $rag['context'], $rag['sources'], $strictBlocked);
     }
 
     /**
@@ -446,6 +447,7 @@ final class ChatController
         }
         $kbIds = $this->knowledgeService->conversationKbIds($conversationId);
         $rag = $this->knowledgeService->retrieve($kbIds, $query);
+        $strictBlocked = $this->knowledgeService->isStrict() && $kbIds !== [] && $rag['sources'] === [];
 
         $body = $this->readJsonBody();
         $modeKey = isset($body['mode_key']) && in_array($body['mode_key'], $this->config['modes'], true)
@@ -458,7 +460,7 @@ final class ChatController
             ? InputValidator::cleanString($body['model_name'], 120, true, 'model')
             : (string) $conv['model_name'];
 
-        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, null, $rag['context'], $rag['sources']);
+        $this->streamAssistantForConversation((int) $user['id'], $conv, $modeKey, $providerId, $modelName, null, $rag['context'], $rag['sources'], $strictBlocked);
     }
 
     /**
@@ -534,6 +536,7 @@ final class ChatController
             $kbIds = $this->knowledgeService->conversationKbIds($convId);
         }
         $rag = $this->knowledgeService->retrieve($kbIds, $content);
+        $strictBlocked = $this->knowledgeService->isStrict() && $kbIds !== [] && $rag['sources'] === [];
 
         // Validate owned attachment IDs
         $attachmentIds = is_array($body['attachment_ids'] ?? null) ? $body['attachment_ids'] : [];
@@ -555,7 +558,7 @@ final class ChatController
             $modeKey
         );
 
-        $this->streamAssistantForConversation($userId, $conv, $modeKey, $providerId, $modelName, (int) $userMsg['id'], $rag['context'], $rag['sources']);
+        $this->streamAssistantForConversation($userId, $conv, $modeKey, $providerId, $modelName, (int) $userMsg['id'], $rag['context'], $rag['sources'], $strictBlocked);
     }
 
     private function streamAssistantForConversation(
@@ -566,7 +569,8 @@ final class ChatController
         string $modelName,
         ?int $userMessageId,
         string $ragContext = '',
-        array $ragSources = []
+        array $ragSources = [],
+        bool $strictBlocked = false
     ): void {
         $convId = (int) $conv['id'];
 
@@ -622,21 +626,38 @@ final class ChatController
 
         try {
             $startedAt = microtime(true);
-            $result = $this->providerManager->stream(
-                $modeKey,
-                $providerId,
-                $modelName,
-                $contextMessages,
-                function (string $chunk): void {
-                    $this->emitSse('chunk', ['text' => $chunk]);
-                },
-                $ragContext
-            );
+
+            if ($strictBlocked) {
+                $refusal = $this->strictRefusalText($userId);
+                $this->emitSse('chunk', ['text' => $refusal]);
+                $result = [
+                    'content' => $refusal,
+                    'tokens_used' => 0,
+                    'model' => $modelName,
+                    'provider_id' => $providerId,
+                ];
+            } else {
+                $result = $this->providerManager->stream(
+                    $modeKey,
+                    $providerId,
+                    $modelName,
+                    $contextMessages,
+                    function (string $chunk): void {
+                        $this->emitSse('chunk', ['text' => $chunk]);
+                    },
+                    $ragContext
+                );
+            }
             $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
             $tokensUsed = (int) ($result['tokens_used'] ?? 0);
             $tokensPerSec = $tokensUsed > 0 ? round($tokensUsed / ($durationMs / 1000), 1) : 0.0;
 
             $assistantContent = trim($result['content']) !== '' ? $result['content'] : '(Empty response)';
+
+            if (!$strictBlocked && $this->knowledgeService->isStrict() && $ragSources !== []
+                && !preg_match('/\[\d+\]/', $assistantContent)) {
+                $assistantContent .= "\n\n> ⚠️ " . $this->strictUncitedText($userId);
+            }
             $savedMsg = $this->messageModel->create(
                 $convId,
                 'assistant',
@@ -803,6 +824,31 @@ final class ChatController
                 ? 'No active AI provider is configured. Please ask an administrator to configure a provider in Settings.'
                 : $e->getMessage();
             $this->emitSse('error', ['code' => $errorCode, 'message' => $publicMsg]);
+        }
+    }
+
+    private function strictRefusalText(int $userId): string
+    {
+        $i18n = I18n::all($this->userLanguage($userId));
+
+        return (string) ($i18n['rag_strict_not_found'] ?? 'Not found in the knowledge base.');
+    }
+
+    private function strictUncitedText(int $userId): string
+    {
+        $i18n = I18n::all($this->userLanguage($userId));
+
+        return (string) ($i18n['rag_strict_uncited'] ?? 'Strict mode: no source was cited.');
+    }
+
+    private function userLanguage(int $userId): string
+    {
+        try {
+            $settings = $this->settingsModel->getForUser($userId);
+
+            return I18n::normalizeLang((string) ($settings['language'] ?? 'en'));
+        } catch (\Throwable) {
+            return 'en';
         }
     }
 

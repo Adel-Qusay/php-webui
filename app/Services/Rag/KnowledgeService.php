@@ -36,6 +36,11 @@ final class KnowledgeService
         return $this->appSettings->get('rag_enabled', $default) === '1';
     }
 
+    public function isStrict(): bool
+    {
+        return $this->appSettings->get('rag_strict', '0') === '1';
+    }
+
     public function embeddingConfigured(): bool
     {
         return $this->embeddingService->isConfigured();
@@ -446,6 +451,13 @@ final class KnowledgeService
             . "Cite the excerpt number (for example [1]) when you rely on it.\n\n"
             . "<documents>\n" . implode("\n\n", $lines) . "\n</documents>";
 
+        if ($this->isStrict()) {
+            $context = "STRICT MODE: Answer ONLY from the documents below. Do not use outside knowledge, assumptions or general training data. "
+                . "Cite the excerpt number like [1] for every factual claim. "
+                . "If the documents do not contain the answer, reply exactly with: \"Not found in the knowledge base.\"\n\n"
+                . $context;
+        }
+
         return ['context' => $context, 'sources' => $sources];
     }
 
@@ -506,6 +518,7 @@ final class KnowledgeService
 
         return [
             'rag_enabled' => $this->isEnabled(),
+            'rag_strict' => $this->isStrict(),
             'top_k' => $this->topK(),
             'max_context_tokens' => $this->maxContextTokens(),
             'max_pages' => $this->maxPages(),
@@ -528,6 +541,9 @@ final class KnowledgeService
 
         if (array_key_exists('rag_enabled', $data)) {
             $updates['rag_enabled'] = !empty($data['rag_enabled']) ? '1' : '0';
+        }
+        if (array_key_exists('rag_strict', $data)) {
+            $updates['rag_strict'] = !empty($data['rag_strict']) ? '1' : '0';
         }
         if (array_key_exists('top_k', $data)) {
             $updates['rag_top_k'] = (string) max(1, min(20, (int) $data['top_k']));

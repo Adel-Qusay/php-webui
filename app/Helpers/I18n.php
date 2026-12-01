@@ -189,6 +189,10 @@ final class I18n
             'embedding_hint' => 'Any provider with an API key works. OpenAI-compatible servers use /embeddings; local servers must be allowlisted in SSRF_ALLOWED_HOSTS.',
             'ocr_hint' => 'DeepSeek uses its OCR API. Gemini and vision models read images; PDFs require DeepSeek OCR or Gemini.',
             'provider_no_key' => ' (no key)',
+            'rag_strict' => 'Strict knowledge mode',
+            'rag_strict_hint' => 'Answer only from the retrieved knowledge base excerpts, require citations, and refuse when nothing relevant is found.',
+            'rag_strict_not_found' => 'Not found in the knowledge base.',
+            'rag_strict_uncited' => 'Strict mode: this answer did not cite any source.',
         ],
         'ar' => [
             'app_name' => 'PHP WebUI',
@@ -372,6 +376,10 @@ final class I18n
             'embedding_hint' => 'أي مزوّد لديه مفتاح يعمل. المزودات المتوافقة مع OpenAI تستخدم /embeddings، والمحلية تحتاج إضافتها إلى SSRF_ALLOWED_HOSTS.',
             'ocr_hint' => 'DeepSeek يستخدم واجهة OCR الخاصة به. Gemini ونماذج الرؤية تقرأ الصور، أما PDF فيحتاج DeepSeek OCR أو Gemini.',
             'provider_no_key' => ' (دون مفتاح)',
+            'rag_strict' => 'وضع المعرفة الصارم',
+            'rag_strict_hint' => 'أجب فقط من المقاطع المسترجعة، وألزم الاستشهاد بالمصادر، وارفض الإجابة إذا لم يُعثر على ما يخص السؤال.',
+            'rag_strict_not_found' => 'لا توجد إجابة في قاعدة المعرفة.',
+            'rag_strict_uncited' => 'الوضع الصارم: لم يستشهد هذا الرد بأي مصدر.',
         ],
         'fr' => [
             'app_name' => 'PHP WebUI',
@@ -555,6 +563,10 @@ final class I18n
             'embedding_hint' => 'Tout fournisseur avec une clé fonctionne. Les serveurs compatibles OpenAI utilisent /embeddings ; les serveurs locaux doivent être autorisés dans SSRF_ALLOWED_HOSTS.',
             'ocr_hint' => 'DeepSeek utilise son API OCR. Gemini et les modèles vision lisent les images ; les PDF nécessitent DeepSeek OCR ou Gemini.',
             'provider_no_key' => ' (sans clé)',
+            'rag_strict' => 'Mode connaissance strict',
+            'rag_strict_hint' => 'Répondre uniquement à partir des extraits récupérés, exiger des citations et refuser si rien de pertinent n’est trouvé.',
+            'rag_strict_not_found' => 'Introuvable dans la base de connaissances.',
+            'rag_strict_uncited' => 'Mode strict : cette réponse ne cite aucune source.',
         ],
     ];
 

@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Configurable SSRF allowlist (`SSRF_ALLOWED_HOSTS`) so local and private AI endpoints (Ollama, LM Studio, llama.cpp, vLLM) can be connected explicitly while keeping private-IP blocking for everything else.
 - Sandboxed HTML/SVG/XML preview for code blocks (isolated iframe, scripts disabled).
 - Optional guest access: account-less chats with an admin-configurable daily message limit, captured per session and per IP, with ephemeral conversations that are never stored.
-- Knowledge bases (RAG): shared and personal bases, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision), embeddings from Gemini or any OpenAI-compatible `/embeddings` endpoint, hybrid FTS5 + vector retrieval, and cited sources under answers.
+- Knowledge bases (RAG): shared and personal bases, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision), embeddings from Gemini or any OpenAI-compatible `/embeddings` endpoint, hybrid FTS5 + vector retrieval, cited sources under answers, and a strict mode that answers only from retrieved excerpts.
 - Self-hosted AI chat UI on FlightPHP 3 and SQLite, with SSE streaming.
 - Provider drivers for OpenAI, Google Gemini, Anthropic Claude, Groq, xAI Grok, OpenRouter, and custom OpenAI-compatible APIs.
 - Five configurable modes (Fast, Build, Auto, Expert, Heavy) with per-mode provider, model, temperature, and system prompt.

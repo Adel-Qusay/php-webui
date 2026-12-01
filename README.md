@@ -259,6 +259,16 @@ PHP WebUI can answer from your own documents instead of relying only on the mode
 
 > Retrieved text is treated as untrusted data and wrapped in delimiters, but prompt injection can never be fully eliminated. Only index documents you trust.
 
+### Strict mode
+
+Enable **Strict knowledge mode** in *Settings → Embeddings & OCR* to keep answers inside the knowledge base:
+
+- the model is instructed to answer **only** from the retrieved excerpts and to cite `[n]` for every claim;
+- when no relevant excerpt is retrieved, the assistant replies **“Not found in the knowledge base.”** without calling the model (no tokens spent);
+- answers that do not cite any source are marked with a visible warning.
+
+Strict mode is enforced through the prompt and retrieval guards. For high-stakes material (exams, regulations), review answers or add an external verification step; no LLM can guarantee perfect containment.
+
 ---
 
 ## Configuration
