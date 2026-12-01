@@ -63,6 +63,9 @@ final class EmbeddingService
         if ($model === '') {
             $model = $this->defaultModel($driver, $provider);
         }
+        if (!preg_match('/^[a-zA-Z0-9._:\/@-]{2,120}$/', $model)) {
+            return null;
+        }
 
         $dimensions = (int) $this->appSettings->get('embedding_dim', '0');
         if ($dimensions !== 0 && !in_array($dimensions, [256, 512, 768, 1024, 1536, 3072], true)) {

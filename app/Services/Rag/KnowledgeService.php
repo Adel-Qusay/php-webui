@@ -559,7 +559,7 @@ final class KnowledgeService
         }
         if (array_key_exists('embedding_model', $data)) {
             $model = trim((string) $data['embedding_model']);
-            if (preg_match('/^[a-zA-Z0-9._-]{2,80}$/', $model)) {
+            if (preg_match('/^[a-zA-Z0-9._:\/@-]{2,120}$/', $model)) {
                 $updates['embedding_model'] = $model;
             }
         }
