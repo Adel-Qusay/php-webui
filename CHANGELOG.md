@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Admin announcements with audience targeting (everyone, registered users, or guests), optional scheduling, type, and dismissibility. Each announcement shows once as a popup and remains available in a notification bell, with per-viewer read tracking.
+
 ### Planned
 
 - Password change / reset and optional TOTP two-factor authentication.

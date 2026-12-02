@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\ApiController;
+use App\Controllers\AnnouncementController;
 use App\Controllers\AuthController;
 use App\Controllers\ChatController;
 use App\Controllers\KnowledgeController;
@@ -16,7 +17,8 @@ return static function (
     SettingsController $settingsController,
     UploadController $uploadController,
     ApiController $apiController,
-    KnowledgeController $knowledgeController
+    KnowledgeController $knowledgeController,
+    AnnouncementController $announcementController
 ): void {
     // Pages
     Flight::route('GET /', [$chatController, 'index']);
@@ -127,6 +129,20 @@ return static function (
         $settingsController->testProvider((int) $id);
     });
     Flight::route('PUT /api/admin/modes', [$settingsController, 'saveModes']);
+
+    // Announcements
+    Flight::route('GET /api/announcements', [$announcementController, 'list']);
+    Flight::route('POST /api/announcements/@id:[0-9]+/view', static function (string $id) use ($announcementController): void {
+        $announcementController->view((int) $id);
+    });
+    Flight::route('GET /api/admin/announcements', [$announcementController, 'listAdmin']);
+    Flight::route('POST /api/admin/announcements', [$announcementController, 'create']);
+    Flight::route('PUT /api/admin/announcements/@id:[0-9]+', static function (string $id) use ($announcementController): void {
+        $announcementController->update((int) $id);
+    });
+    Flight::route('DELETE /api/admin/announcements/@id:[0-9]+', static function (string $id) use ($announcementController): void {
+        $announcementController->delete((int) $id);
+    });
 
     // 404 handler
     Flight::map('notFound', static function (): void {

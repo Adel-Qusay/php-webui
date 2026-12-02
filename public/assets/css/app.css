@@ -1270,6 +1270,67 @@ body {
     font-weight: 600;
     font-size: 0.8rem;
 }
+.ec-notif-badge {
+    position: absolute;
+    top: 2px;
+    inset-inline-end: 2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--ec-accent);
+    color: #ffffff;
+    font-size: 0.58rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ec-announcement {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ec-border);
+}
+.ec-announcement:last-child {
+    border-bottom: 0;
+}
+.ec-announcement h4 {
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin: 0 0 4px;
+}
+.ec-announcement p {
+    margin: 0;
+    color: var(--ec-text-secondary);
+    font-size: 0.84rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.ec-announcement-type {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.ec-announcement-warning .ec-announcement-type {
+    background: rgba(245, 158, 11, 0.16);
+    color: #F59E0B;
+}
+.ec-announcement-success .ec-announcement-type {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10B981;
+}
+.ec-announcement-info .ec-announcement-type {
+    background: rgba(38, 132, 255, 0.16);
+    color: var(--ec-accent);
+}
+.ec-announcement-admin {
+    border-bottom: 1px solid var(--ec-border);
+}
+.ec-announcement-admin:last-child {
+    border-bottom: 0;
+}
 @media (max-width: 767.98px) {
     .ec-table thead {
         display: none;

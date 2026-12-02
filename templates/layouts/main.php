@@ -68,6 +68,10 @@ $faviconSrc = !empty($branding['has_favicon'])
                 </div>
 
                 <div class="ec-topbar-end">
+                    <button type="button" class="ec-icon-btn position-relative" id="announcementBellBtn" title="Notifications" aria-label="Notifications">
+                        <i class="bi bi-bell"></i>
+                        <span id="announcementBadge" class="ec-notif-badge d-none">0</span>
+                    </button>
                     <!-- <span class="ec-top-status" id="activeModelBadge">
                         <i class="bi bi-stars"></i>
                         <span id="activeModelBadgeText"><?= $esc($appName) ?></span>
@@ -148,6 +152,21 @@ $faviconSrc = !empty($branding['has_favicon'])
         <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'settings' . DIRECTORY_SEPARATOR . 'modal.php'; ?>
         <?php require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'knowledge.php'; ?>
     <?php endif; ?>
+
+    <div class="modal fade" id="announcementModal" tabindex="-1" aria-labelledby="announcementModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content ec-settings-modal">
+                <div class="modal-header border-0">
+                    <div>
+                        <h2 class="h6 mb-1" id="announcementModalTitle">Notifications</h2>
+                        <div class="small text-secondary" id="announcementModalSubtitle"></div>
+                    </div>
+                    <button type="button" class="btn-close" id="announcementModalClose" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
+                </div>
+                <div class="modal-body" id="announcementModalBody"></div>
+            </div>
+        </div>
+    </div>
 
     <script id="app-bootstrap" type="application/json"><?= json_encode($bootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

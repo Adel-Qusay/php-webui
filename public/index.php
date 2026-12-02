@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\ApiController;
+use App\Controllers\AnnouncementController;
 use App\Controllers\AuthController;
 use App\Controllers\ChatController;
 use App\Controllers\KnowledgeController;
@@ -14,6 +15,7 @@ use App\Helpers\Logger;
 use App\Helpers\Response;
 use App\Middleware\AuthMiddleware;
 use App\Models\AppSettingsModel;
+use App\Models\AnnouncementModel;
 use App\Models\AttachmentModel;
 use App\Models\ConversationModel;
 use App\Models\KnowledgeModel;
@@ -85,6 +87,7 @@ $crypto = new CryptoService($config['storage_path'], (string) Env::get('APP_KEY'
 $userModel = new UserModel($pdo);
 $settingsModel = new SettingsModel($pdo);
 $appSettingsModel = new AppSettingsModel($pdo);
+$announcementModel = new AnnouncementModel($pdo);
 $conversationModel = new ConversationModel($pdo);
 $messageModel = new MessageModel($pdo);
 $knowledgeModel = new KnowledgeModel($pdo);
@@ -137,9 +140,10 @@ $settingsController = new SettingsController(
 );
 $uploadController = new UploadController($authMiddleware, $attachmentModel, $conversationModel, $config);
 $knowledgeController = new KnowledgeController($authMiddleware, $knowledgeModel, $knowledgeService, $logger, $config);
+$announcementController = new AnnouncementController($authMiddleware, $announcementModel, $logger);
 $apiController = new ApiController($appSettingsModel, $providerManager, $authMiddleware, $logger, $config);
 
 $registerRoutes = require $rootDir . '/routes/web.php';
-$registerRoutes($chatController, $authController, $settingsController, $uploadController, $apiController, $knowledgeController);
+$registerRoutes($chatController, $authController, $settingsController, $uploadController, $apiController, $knowledgeController, $announcementController);
 
 Flight::start();

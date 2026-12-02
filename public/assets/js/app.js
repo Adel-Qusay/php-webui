@@ -58,6 +58,7 @@
         library: { offset: 0, limit: 25, q: '', total: 0 },
         interfaceLang: 'en',
         interfaceDraft: { titles: {}, suggestions: {} },
+        announcements: { items: [], history: [], unread: 0, shown: false, pending: [], locked: false },
     };
 
     if (state.guest) {
@@ -200,6 +201,26 @@
         kbPreviewNext: document.getElementById('kbPreviewNext'),
         suggestionsList: document.getElementById('suggestionsList'),
         welcomeTitleEl: document.getElementById('welcomeTitle'),
+        announcementBellBtn: document.getElementById('announcementBellBtn'),
+        announcementBadge: document.getElementById('announcementBadge'),
+        announcementModalEl: document.getElementById('announcementModal'),
+        announcementModalTitle: document.getElementById('announcementModalTitle'),
+        announcementModalSubtitle: document.getElementById('announcementModalSubtitle'),
+        announcementModalBody: document.getElementById('announcementModalBody'),
+        announcementModalClose: document.getElementById('announcementModalClose'),
+        adminAnnouncementsList: document.getElementById('adminAnnouncementsList'),
+        adminAnnouncementId: document.getElementById('adminAnnouncementId'),
+        adminAnnouncementTitle: document.getElementById('adminAnnouncementTitle'),
+        adminAnnouncementBody: document.getElementById('adminAnnouncementBody'),
+        adminAnnouncementType: document.getElementById('adminAnnouncementType'),
+        adminAnnouncementAudience: document.getElementById('adminAnnouncementAudience'),
+        adminAnnouncementDismissible: document.getElementById('adminAnnouncementDismissible'),
+        adminAnnouncementStarts: document.getElementById('adminAnnouncementStarts'),
+        adminAnnouncementEnds: document.getElementById('adminAnnouncementEnds'),
+        adminAnnouncementActive: document.getElementById('adminAnnouncementActive'),
+        adminSaveAnnouncementBtn: document.getElementById('adminSaveAnnouncementBtn'),
+        adminAnnouncementResetBtn: document.getElementById('adminAnnouncementResetBtn'),
+        adminAnnouncementClearBtn: document.getElementById('adminAnnouncementClearBtn'),
         ragEnabledInput: document.getElementById('ragEnabledInput'),
         ragStrictInput: document.getElementById('ragStrictInput'),
         ragEmbedProvider: document.getElementById('ragEmbedProvider'),
@@ -231,6 +252,19 @@
     const kbPreviewModal = el.kbPreviewModalEl && typeof bootstrap !== 'undefined'
         ? new bootstrap.Modal(el.kbPreviewModalEl)
         : null;
+    const announcementModal = el.announcementModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(el.announcementModalEl)
+        : null;
+
+    el.announcementModalEl?.addEventListener('hide.bs.modal', (event) => {
+        if (state.announcements.locked) {
+            event.preventDefault();
+        }
+    });
+    el.announcementModalEl?.addEventListener('hidden.bs.modal', () => {
+        state.announcements.locked = false;
+        flushAnnouncementViews();
+    });
 
     if (typeof alertify !== 'undefined') {
         alertify.set('notifier', 'position', 'top-center');
@@ -1870,6 +1904,263 @@
         el.ragToggleBtn?.classList.toggle('text-accent', count > 0);
     }
 
+    // =========================================================================
+    // Announcements
+    // =========================================================================
+    function updateAnnouncementBadge() {
+        if (!el.announcementBadge) return;
+        const count = Number(state.announcements.unread || 0);
+        el.announcementBadge.textContent = String(count);
+        el.announcementBadge.classList.toggle('d-none', count <= 0);
+    }
+
+    function announcementNode(item) {
+        const type = ['info', 'success', 'warning'].includes(String(item.type)) ? String(item.type) : 'info';
+        const wrap = document.createElement('div');
+        wrap.className = `ec-announcement ec-announcement-${type}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'ec-announcement-type';
+        badge.textContent = type;
+
+        const title = document.createElement('h4');
+        title.textContent = String(item.title || '');
+
+        const body = document.createElement('p');
+        body.textContent = String(item.body || '');
+
+        wrap.append(badge, title, body);
+        return wrap;
+    }
+
+    async function markAnnouncementViewed(id) {
+        try {
+            await apiFetch(`/api/announcements/${id}/view`, { method: 'POST' });
+        } catch {
+            // ignore
+        }
+
+        state.announcements.items = state.announcements.items.filter((item) => Number(item.id) !== Number(id));
+        state.announcements.unread = Math.max(0, Number(state.announcements.unread || 0) - 1);
+        updateAnnouncementBadge();
+    }
+
+    function showAnnouncements(items, single = false) {
+        if (!announcementModal || !el.announcementModalBody) return;
+
+        if (el.announcementModalTitle) {
+            el.announcementModalTitle.textContent = t('notifications', 'Notifications');
+        }
+        if (el.announcementModalSubtitle) {
+            el.announcementModalSubtitle.textContent = single ? t('new_announcement', 'New announcement') : '';
+        }
+
+        el.announcementModalBody.innerHTML = '';
+        const list = Array.isArray(items) ? items : [];
+
+        state.announcements.pending = list.map((item) => Number(item.id)).filter((id) => id > 0);
+        state.announcements.locked = single && list.length > 0 && !Number(list[0].dismissible ?? 1);
+        el.announcementModalClose?.classList.toggle('d-none', state.announcements.locked);
+
+        if (!list.length) {
+            const empty = document.createElement('div');
+            empty.className = 'small text-secondary';
+            empty.textContent = t('no_results', 'No results');
+            el.announcementModalBody.appendChild(empty);
+        } else {
+            list.forEach((item) => {
+                el.announcementModalBody.appendChild(announcementNode(item));
+            });
+        }
+
+        announcementModal.show();
+    }
+
+    async function flushAnnouncementViews() {
+        const pending = Array.isArray(state.announcements.pending) ? state.announcements.pending : [];
+        state.announcements.pending = [];
+        for (const id of pending) {
+            await markAnnouncementViewed(id);
+        }
+    }
+
+    async function loadAnnouncements(autoShow = false) {
+        if (!el.announcementBellBtn) return;
+
+        try {
+            const data = await apiFetch('/api/announcements');
+            state.announcements.items = Array.isArray(data.items) ? data.items : [];
+            state.announcements.history = Array.isArray(data.history) ? data.history : [];
+            state.announcements.unread = Number(data.unread || 0);
+            updateAnnouncementBadge();
+
+            if (autoShow && state.announcements.unread > 0 && !state.announcements.shown) {
+                state.announcements.shown = true;
+                const first = state.announcements.items[0];
+                if (first) {
+                    showAnnouncements([first], true);
+                }
+            }
+        } catch {
+            // ignore
+        }
+    }
+
+    async function openAnnouncements() {
+        await loadAnnouncements(false);
+        showAnnouncements(state.announcements.history, false);
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin announcements
+    // -------------------------------------------------------------------------
+    function announcementStatus(item) {
+        if (!Number(item.is_active)) return 'inactive';
+        const now = Date.now();
+        const starts = item.starts_at ? Date.parse(String(item.starts_at).replace(' ', 'T')) : null;
+        const ends = item.ends_at ? Date.parse(String(item.ends_at).replace(' ', 'T')) : null;
+        if (starts !== null && starts > now) return 'scheduled';
+        if (ends !== null && ends < now) return 'expired';
+        return 'active';
+    }
+
+    function resetAnnouncementForm() {
+        if (el.adminAnnouncementId) el.adminAnnouncementId.value = '';
+        if (el.adminAnnouncementTitle) el.adminAnnouncementTitle.value = '';
+        if (el.adminAnnouncementBody) el.adminAnnouncementBody.value = '';
+        if (el.adminAnnouncementType) el.adminAnnouncementType.value = 'info';
+        if (el.adminAnnouncementAudience) el.adminAnnouncementAudience.value = 'all';
+        if (el.adminAnnouncementDismissible) el.adminAnnouncementDismissible.checked = true;
+        if (el.adminAnnouncementStarts) el.adminAnnouncementStarts.value = '';
+        if (el.adminAnnouncementEnds) el.adminAnnouncementEnds.value = '';
+        if (el.adminAnnouncementActive) el.adminAnnouncementActive.checked = true;
+        if (el.adminSaveAnnouncementBtn) {
+            el.adminSaveAnnouncementBtn.textContent = t('create_announcement', 'Create announcement');
+        }
+    }
+
+    function editAnnouncement(item) {
+        if (!item) return;
+        if (el.adminAnnouncementId) el.adminAnnouncementId.value = String(item.id ?? '');
+        if (el.adminAnnouncementTitle) el.adminAnnouncementTitle.value = String(item.title || '');
+        if (el.adminAnnouncementBody) el.adminAnnouncementBody.value = String(item.body || '');
+        if (el.adminAnnouncementType) el.adminAnnouncementType.value = String(item.type || 'info');
+        if (el.adminAnnouncementAudience) el.adminAnnouncementAudience.value = String(item.audience || 'all');
+        if (el.adminAnnouncementDismissible) el.adminAnnouncementDismissible.checked = Boolean(Number(item.dismissible));
+        if (el.adminAnnouncementStarts) el.adminAnnouncementStarts.value = item.starts_at ? String(item.starts_at).replace(' ', 'T').slice(0, 16) : '';
+        if (el.adminAnnouncementEnds) el.adminAnnouncementEnds.value = item.ends_at ? String(item.ends_at).replace(' ', 'T').slice(0, 16) : '';
+        if (el.adminAnnouncementActive) el.adminAnnouncementActive.checked = Boolean(Number(item.is_active));
+        if (el.adminSaveAnnouncementBtn) {
+            el.adminSaveAnnouncementBtn.textContent = t('save', 'Save');
+        }
+        el.adminAnnouncementTitle?.focus();
+    }
+
+    function renderAdminAnnouncements(items) {
+        if (!el.adminAnnouncementsList) return;
+        el.adminAnnouncementsList.innerHTML = '';
+
+        if (!Array.isArray(items) || items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'small text-secondary';
+            empty.textContent = t('no_announcements', 'No announcements yet.');
+            el.adminAnnouncementsList.appendChild(empty);
+            return;
+        }
+
+        items.forEach((item) => {
+            const status = announcementStatus(item);
+            const row = document.createElement('div');
+            row.className = 'ec-announcement-admin d-flex align-items-start justify-content-between gap-2 py-2';
+
+            const info = document.createElement('div');
+            info.className = 'flex-grow-1';
+            const title = document.createElement('div');
+            title.className = 'fw-semibold small';
+            title.textContent = String(item.title || '');
+            const meta = document.createElement('div');
+            meta.className = 'small text-secondary';
+            const audienceKey = `audience_${String(item.audience || 'all')}`;
+            meta.textContent = `${t(`announcement_status_${status}`, status)} · ${t(audienceKey, item.audience || 'all')}`;
+            const excerpt = document.createElement('div');
+            excerpt.className = 'small text-secondary text-truncate';
+            excerpt.style.maxWidth = '520px';
+            excerpt.textContent = String(item.body || '');
+            info.append(title, meta, excerpt);
+
+            const actions = document.createElement('div');
+            actions.className = 'd-flex gap-1 flex-shrink-0';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-sm ec-btn-outline';
+            editBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+            editBtn.title = t('edit_announcement', 'Edit');
+            editBtn.addEventListener('click', () => editAnnouncement(item));
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-sm ec-btn-outline text-danger';
+            delBtn.innerHTML = '<i class="bi bi-trash"></i>';
+            delBtn.title = t('delete_announcement', 'Delete');
+            delBtn.addEventListener('click', async () => {
+                if (!window.confirm(t('confirm_delete', 'Are you sure?'))) return;
+                try {
+                    await apiFetch(`/api/admin/announcements/${Number(item.id)}`, { method: 'DELETE' });
+                    alertify.success(t('deleted_success', 'Deleted'));
+                    await loadAdminAnnouncements();
+                } catch (err) {
+                    alertify.error(err.message);
+                }
+            });
+
+            actions.append(editBtn, delBtn);
+            row.append(info, actions);
+            el.adminAnnouncementsList.appendChild(row);
+        });
+    }
+
+    async function loadAdminAnnouncements() {
+        if (!el.adminAnnouncementsList) return;
+        try {
+            const data = await apiFetch('/api/admin/announcements');
+            renderAdminAnnouncements(Array.isArray(data.items) ? data.items : []);
+        } catch (err) {
+            el.adminAnnouncementsList.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    async function saveAnnouncement() {
+        const id = Number(el.adminAnnouncementId?.value || 0);
+        const payload = {
+            title: (el.adminAnnouncementTitle?.value || '').trim(),
+            body: (el.adminAnnouncementBody?.value || '').trim(),
+            type: el.adminAnnouncementType?.value || 'info',
+            audience: el.adminAnnouncementAudience?.value || 'all',
+            dismissible: Boolean(el.adminAnnouncementDismissible?.checked),
+            is_active: Boolean(el.adminAnnouncementActive?.checked),
+            starts_at: el.adminAnnouncementStarts?.value || '',
+            ends_at: el.adminAnnouncementEnds?.value || '',
+        };
+
+        if (payload.title === '' || payload.body === '') {
+            alertify.error(t('announcement_required', 'Title and message are required.'));
+            return;
+        }
+
+        try {
+            await apiFetch(id > 0 ? `/api/admin/announcements/${id}` : '/api/admin/announcements', {
+                method: id > 0 ? 'PUT' : 'POST',
+                body: JSON.stringify(payload),
+            });
+            alertify.success(t('saved_success', 'Saved'));
+            resetAnnouncementForm();
+            await loadAdminAnnouncements();
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
     async function openLibrary() {
         if (!libraryModal || !el.libraryListBody) return;
         state.library.offset = 0;
@@ -2020,6 +2311,9 @@
         }
         if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform' || tabKey === 'api') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
             loadAdminConfig();
+        }
+        if (tabKey === 'platform' && state.user?.role === 'admin') {
+            loadAdminAnnouncements();
         }
     }
 
@@ -3007,6 +3301,11 @@
         el.openSettingsAccountBtn?.addEventListener('click', () => openSettings('account'));
         el.bannerOpenProvidersBtn?.addEventListener('click', () => openSettings('providers'));
 
+        el.announcementBellBtn?.addEventListener('click', openAnnouncements);
+        el.adminAnnouncementResetBtn?.addEventListener('click', resetAnnouncementForm);
+        el.adminAnnouncementClearBtn?.addEventListener('click', resetAnnouncementForm);
+        el.adminSaveAnnouncementBtn?.addEventListener('click', saveAnnouncement);
+
         el.settingsTabs?.querySelectorAll('.ec-settings-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchSettingsTab(btn.dataset.settingsTab));
         });
@@ -3374,6 +3673,7 @@
         updateProviderBanner();
         updateSendButtonState();
         bindEvents();
+        loadAnnouncements(true);
     }
 
     init();

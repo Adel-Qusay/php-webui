@@ -468,7 +468,78 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     </button>
                                 </div>
                             </div>
-                        
+
+                            <div class="ec-provider-card">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="fw-semibold small" data-i18n="notifications"><?= $esc($i18n['notifications']) ?></div>
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="adminAnnouncementResetBtn">
+                                        <i class="bi bi-plus-lg"></i>
+                                        <span data-i18n="new_announcement"><?= $esc($i18n['new_announcement']) ?></span>
+                                    </button>
+                                </div>
+                                <div class="ec-setting-desc mb-2" data-i18n="announcement_hint"><?= $esc($i18n['announcement_hint']) ?></div>
+                                <div id="adminAnnouncementsList" class="ec-admin-list mb-3"></div>
+
+                                <input type="hidden" id="adminAnnouncementId">
+                                <div class="mb-2">
+                                    <label class="ec-label" for="adminAnnouncementTitle" data-i18n="announcement_title"><?= $esc($i18n['announcement_title']) ?></label>
+                                    <input type="text" class="form-control form-control-sm ec-input" id="adminAnnouncementTitle" maxlength="140">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="ec-label" for="adminAnnouncementBody" data-i18n="announcement_body"><?= $esc($i18n['announcement_body']) ?></label>
+                                    <textarea rows="3" class="form-control form-control-sm ec-input" id="adminAnnouncementBody" maxlength="4000"></textarea>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminAnnouncementType" data-i18n="announcement_type"><?= $esc($i18n['announcement_type']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminAnnouncementType">
+                                            <option value="info"><?= $esc($i18n['type_info']) ?></option>
+                                            <option value="success"><?= $esc($i18n['type_success']) ?></option>
+                                            <option value="warning"><?= $esc($i18n['type_warning']) ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminAnnouncementAudience" data-i18n="announcement_audience"><?= $esc($i18n['announcement_audience']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminAnnouncementAudience">
+                                            <option value="all"><?= $esc($i18n['audience_all']) ?></option>
+                                            <option value="users"><?= $esc($i18n['audience_users']) ?></option>
+                                            <option value="guests"><?= $esc($i18n['audience_guests']) ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label">&nbsp;</label>
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <span class="ec-setting-name" data-i18n="dismissible"><?= $esc($i18n['dismissible']) ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="adminAnnouncementDismissible" checked>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-md-5">
+                                        <label class="ec-label" for="adminAnnouncementStarts" data-i18n="starts_at"><?= $esc($i18n['starts_at']) ?></label>
+                                        <input type="datetime-local" class="form-control form-control-sm ec-input" id="adminAnnouncementStarts">
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="ec-label" for="adminAnnouncementEnds" data-i18n="ends_at"><?= $esc($i18n['ends_at']) ?></label>
+                                        <input type="datetime-local" class="form-control form-control-sm ec-input" id="adminAnnouncementEnds">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="ec-label">&nbsp;</label>
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <span class="ec-setting-name" data-i18n="active"><?= $esc($i18n['active']) ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="adminAnnouncementActive" checked>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end gap-2 mt-3">
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="adminAnnouncementClearBtn" data-i18n="reset"><?= $esc($i18n['reset']) ?></button>
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="adminSaveAnnouncementBtn" data-i18n="create_announcement"><?= $esc($i18n['create_announcement']) ?></button>
+                                </div>
+                            </div>
                             </div>
                         </div>
 
