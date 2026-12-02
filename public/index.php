@@ -22,6 +22,7 @@ use App\Models\KnowledgeModel;
 use App\Models\MessageModel;
 use App\Models\ProviderModel;
 use App\Models\SettingsModel;
+use App\Models\TokenUsageModel;
 use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
@@ -90,6 +91,7 @@ $appSettingsModel = new AppSettingsModel($pdo);
 $announcementModel = new AnnouncementModel($pdo);
 $conversationModel = new ConversationModel($pdo);
 $messageModel = new MessageModel($pdo);
+$tokenUsageModel = new TokenUsageModel($pdo);
 $knowledgeModel = new KnowledgeModel($pdo);
 $providerModel = new ProviderModel($pdo, $crypto);
 $attachmentModel = new AttachmentModel($pdo);
@@ -118,6 +120,7 @@ $chatController = new ChatController(
     $appSettingsModel,
     $conversationModel,
     $messageModel,
+    $tokenUsageModel,
     $providerModel,
     $attachmentModel,
     $providerManager,

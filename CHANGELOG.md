@@ -10,11 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Admin announcements with audience targeting (everyone, registered users, or guests), optional scheduling, type, and dismissibility. Each announcement shows once as a popup and remains available in a notification bell, with per-viewer read tracking.
 - Settings reorganized into five functional sections (Appearance & customization, Account, Artificial intelligence, Access & security, System management) with section titles and descriptions, functional cards, collapsible advanced options, consistent save buttons, and permission-based visibility. Legacy setting links still resolve to the right section.
 - Admins can delete users (with confirmation, self-delete and last-admin protection, and cleanup of owned files and personal knowledge bases while shared knowledge bases stay available), and rename any knowledge base they can write to from the knowledge panel.
+- Per-user daily token limit is now enforced before chat, edit, and regenerate requests (including private chats), backed by a `token_usage` ledger; today's usage appears in Account statistics.
+- Announcement deletion is confirmed with a dialog, refreshes both the admin list and the notification bell, and returns a proper 404 for missing records.
+- Settings modal is responsive between tablet and desktop widths (navigation moves to the top below 992px) and advanced blocks are collapsible for providers, modes, embeddings/OCR, branding, and system settings, preventing horizontal overflow of cards and action buttons.
 
 ### Planned
 
 - Password change / reset and optional TOTP two-factor authentication.
-- Enforced token quotas per user and per organization.
+- Organization-level token quotas.
 - Background/queued indexing for very large knowledge documents.
 - PHPUnit test suite, PHPStan static analysis, and broader CI coverage.
 - Docker image and deployment recipe.

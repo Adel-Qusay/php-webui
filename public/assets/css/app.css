@@ -1327,9 +1327,24 @@ body {
 }
 .ec-announcement-admin {
     border-bottom: 1px solid var(--ec-border);
+    flex-wrap: wrap;
 }
 .ec-announcement-admin:last-child {
     border-bottom: 0;
+}
+.ec-announcement-admin > div:first-child {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.ec-announcement-admin .text-truncate {
+    max-width: 100%;
+}
+.ec-announcement-admin .ec-announcement-actions {
+    flex: 0 0 auto;
+}
+.ec-settings-content input[type="datetime-local"] {
+    min-width: 0;
+    width: 100%;
 }
 @media (max-width: 767.98px) {
     .ec-table thead {
@@ -1435,6 +1450,7 @@ body {
 /* Settings Modal (Grok style) */
 .ec-settings-dialog {
     max-width: 780px;
+    width: min(780px, calc(100vw - 24px));
 }
 
 .ec-settings-modal {
@@ -1514,6 +1530,11 @@ body {
     flex: 1;
     padding: 18px 22px;
     overflow-y: auto;
+    overflow-x: hidden;
+    min-width: 0;
+}
+.ec-settings-pane,
+.ec-admin-list > * {
     min-width: 0;
 }
 
@@ -1893,22 +1914,7 @@ textarea.ec-input::placeholder {
     z-index: 1040;
 }
 
-@media (max-width: 767.98px) {
-    .ec-sidebar {
-        position: fixed;
-        inset-block: 0;
-        inset-inline-start: 0;
-        width: 270px !important;
-        transform: translateX(-100%);
-        border-inline-end: 1px solid var(--ec-border) !important;
-    }
-    [dir="rtl"] .ec-sidebar {
-        transform: translateX(100%);
-    }
-    .ec-sidebar.is-mobile-open {
-        transform: translateX(0);
-    }
-
+@media (max-width: 991.98px) {
     .ec-settings-layout {
         flex-direction: column;
         max-height: 88vh;
@@ -1930,6 +1936,24 @@ textarea.ec-input::placeholder {
     .ec-settings-divider {
         display: none;
     }
+}
+
+@media (max-width: 767.98px) {
+    .ec-sidebar {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: 270px !important;
+        transform: translateX(-100%);
+        border-inline-end: 1px solid var(--ec-border) !important;
+    }
+    [dir="rtl"] .ec-sidebar {
+        transform: translateX(100%);
+    }
+    .ec-sidebar.is-mobile-open {
+        transform: translateX(0);
+    }
+
     .ec-composer-box {
         border-radius: 22px;
         padding: 6px 8px;

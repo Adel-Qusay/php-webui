@@ -125,10 +125,11 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Maintenance mode with a custom message.
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
+- Per-user daily token limit enforced before every chat/edit/regenerate request (including private chats), backed by a daily usage ledger; today's usage is shown in Account statistics.
 - Knowledge bases: shared (admin-managed) and personal, with rename, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
-- Settings organized into five sections: **Appearance & customization**, **Account**, **Artificial intelligence** (providers, modes, embeddings & OCR), **Access & security** (users, external API, guardrails), and **System management** (statistics, maintenance, registration, guests, quotas, announcements). Each section starts with a title and short description and groups related options into cards.
+- Settings organized into five sections: **Appearance & customization**, **Account**, **Artificial intelligence** (providers, modes, embeddings & OCR), **Access & security** (users, external API, guardrails), and **System management** (statistics, maintenance, registration, guests, quotas, announcements). Each section starts with a title and short description and groups related options into cards, with advanced options collapsed by default.
 - External REST API toggle with a rotatable bearer token.
-- Admin announcements: broadcast a message to everyone, registered users only, or guests only; it appears once as a popup and stays in the notification bell. Optional schedule, type, and dismissibility.
+- Admin announcements: broadcast a message to everyone, registered users only, or guests only; it appears once as a popup and stays in the notification bell. Optional schedule, type, and dismissibility, with per-viewer read tracking and admin delete from the list.
 
 ### Security
 

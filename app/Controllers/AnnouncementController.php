@@ -127,7 +127,17 @@ final class AnnouncementController
             return;
         }
 
+        if ($this->announcementModel->find($id) === null) {
+            Response::error('Announcement not found.', 404);
+            return;
+        }
+
         $this->announcementModel->delete($id);
+        $this->logger->info('Announcement deleted', [
+            'admin_id' => (int) $admin['id'],
+            'announcement_id' => $id,
+        ]);
+
         Response::json(['ok' => true]);
     }
 

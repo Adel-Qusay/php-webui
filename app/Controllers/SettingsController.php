@@ -651,6 +651,11 @@ final class SettingsController
         $uChunks = (int) ($uRagChunks['chunks'] ?? 0);
         $uEmbedded = (int) ($uRagChunks['embedded'] ?? 0);
 
+        $usageStmt = $this->pdo->prepare('SELECT tokens FROM token_usage WHERE user_id = :uid AND day = :day');
+        $usageStmt->execute([':uid' => $uid, ':day' => gmdate('Y-m-d')]);
+        $uUsageToday = (int) ($usageStmt->fetchColumn() ?: 0);
+        $uDailyLimit = max(0, (int) $this->appSettingsModel->get('daily_token_limit', '0'));
+
         $res = [
             'ok' => true,
             'user_stats' => [
@@ -659,6 +664,8 @@ final class SettingsController
                 'user_messages' => (int) ($mRow['user_msgs'] ?? 0),
                 'assistant_messages' => (int) ($mRow['assistant_msgs'] ?? 0),
                 'total_tokens' => $uTokens,
+                'usage_today' => $uUsageToday,
+                'daily_token_limit' => $uDailyLimit,
                 'avg_tokens_per_sec' => $uAvgSpeed,
                 'files_count' => (int) ($aRow['cnt'] ?? 0),
                 'files_bytes' => (int) ($aRow['bytes'] ?? 0),

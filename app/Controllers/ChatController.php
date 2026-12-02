@@ -14,6 +14,7 @@ use App\Models\ConversationModel;
 use App\Models\MessageModel;
 use App\Models\ProviderModel;
 use App\Models\SettingsModel;
+use App\Models\TokenUsageModel;
 use App\Models\UserModel;
 use App\Services\AI\ProviderManager;
 use App\Services\ContentRenderer\ContentRenderer;
@@ -31,6 +32,7 @@ final class ChatController
         private AppSettingsModel $appSettingsModel,
         private ConversationModel $conversationModel,
         private MessageModel $messageModel,
+        private TokenUsageModel $tokenUsageModel,
         private ProviderModel $providerModel,
         private AttachmentModel $attachmentModel,
         private ProviderManager $providerManager,
@@ -186,6 +188,31 @@ final class ChatController
         ];
 
         require $this->config['templates_path'] . DIRECTORY_SEPARATOR . 'layouts' . DIRECTORY_SEPARATOR . 'main.php';
+    }
+
+    private function dailyTokenLimit(): int
+    {
+        return max(0, (int) $this->appSettingsModel->get('daily_token_limit', '0'));
+    }
+
+    private function enforceDailyTokenLimit(int $userId): bool
+    {
+        $limit = $this->dailyTokenLimit();
+        if ($limit <= 0) {
+            return true;
+        }
+
+        $used = $this->tokenUsageModel->usedToday($userId);
+        if ($used < $limit) {
+            return true;
+        }
+
+        $i18n = I18n::all($this->userLanguage($userId));
+        $template = (string) ($i18n['daily_token_limit_reached'] ?? 'Daily token limit reached ({used}/{limit}). Try again tomorrow.');
+        $message = str_replace(['{used}', '{limit}'], [(string) $used, (string) $limit], $template);
+        Response::error($message, 429);
+
+        return false;
     }
 
     private function guestEnabled(): bool
@@ -535,6 +562,10 @@ final class ChatController
             return;
         }
 
+        if (!$this->enforceDailyTokenLimit((int) $user['id'])) {
+            return;
+        }
+
         $msg = $this->messageModel->findOwned($messageId, (int) $user['id']);
         if (!$msg || $msg['role'] !== 'user') {
             Response::error('User message not found.', 404);
@@ -582,6 +613,10 @@ final class ChatController
     {
         $user = $this->auth->requireUser();
         if (!$user || !$this->auth->requireCsrf() || !$this->auth->enforceRateLimit('chat', (int) $user['id'])) {
+            return;
+        }
+
+        if (!$this->enforceDailyTokenLimit((int) $user['id'])) {
             return;
         }
 
@@ -657,6 +692,10 @@ final class ChatController
 
         if ($isGuest) {
             $this->streamGuest($content, $body);
+            return;
+        }
+
+        if (!$this->enforceDailyTokenLimit($userId)) {
             return;
         }
 
@@ -815,6 +854,7 @@ final class ChatController
             $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
             $tokensUsed = (int) ($result['tokens_used'] ?? 0);
             $tokensPerSec = $tokensUsed > 0 ? round($tokensUsed / ($durationMs / 1000), 1) : 0.0;
+            $this->tokenUsageModel->add($userId, $tokensUsed);
 
             $assistantContent = trim($result['content']) !== '' ? $result['content'] : '(Empty response)';
 
@@ -968,6 +1008,7 @@ final class ChatController
             $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
             $tokensUsed = (int) ($result['tokens_used'] ?? 0);
             $tokensPerSec = $tokensUsed > 0 ? round($tokensUsed / ($durationMs / 1000), 1) : 0.0;
+            $this->tokenUsageModel->add($userId, $tokensUsed);
             $assistantContent = trim($result['content']) !== '' ? $result['content'] : '(Empty response)';
 
             $this->emitSse('done', [

@@ -99,37 +99,42 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 </div>
 
                                 <div class="mb-3">
-                                    <label class="ec-label" data-i18n="site_logo"><?= $esc($i18n['site_logo']) ?></label>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <img src="" alt="Logo" id="adminLogoPreview" class="ec-brand-logo d-none">
-                                        <input type="file" id="adminLogoInput" class="d-none" accept=".png,.jpg,.jpeg,.webp,.svg">
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadLogoBtn" data-i18n="upload_logo">
-                                            <?= $esc($i18n['upload_logo']) ?>
-                                        </button>
-                                        <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveLogoBtn" data-i18n="remove_logo">
-                                            <?= $esc($i18n['remove_logo']) ?>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="ec-label" data-i18n="favicon"><?= $esc($i18n['favicon']) ?></label>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <img src="" alt="Favicon" id="adminFaviconPreview" class="ec-brand-logo d-none">
-                                        <input type="file" id="adminFaviconInput" class="d-none" accept=".ico,.png,.svg">
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadFaviconBtn" data-i18n="upload_favicon">
-                                            <?= $esc($i18n['upload_favicon']) ?>
-                                        </button>
-                                        <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveFaviconBtn" data-i18n="remove_favicon">
-                                            <?= $esc($i18n['remove_favicon']) ?>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
                                     <label class="ec-label" for="adminFooterText" data-i18n="footer_text"><?= $esc($i18n['footer_text']) ?></label>
                                     <input type="text" class="form-control form-control-sm ec-input" id="adminFooterText" maxlength="300" placeholder="...">
                                 </div>
+
+                                <details class="ec-advanced">
+                                    <summary data-i18n="advanced"><?= $esc($i18n['advanced']) ?></summary>
+                                    <div class="mt-2">
+                                        <div class="mb-3">
+                                            <label class="ec-label" data-i18n="site_logo"><?= $esc($i18n['site_logo']) ?></label>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <img src="" alt="Logo" id="adminLogoPreview" class="ec-brand-logo d-none">
+                                                <input type="file" id="adminLogoInput" class="d-none" accept=".png,.jpg,.jpeg,.webp,.svg">
+                                                <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadLogoBtn" data-i18n="upload_logo">
+                                                    <?= $esc($i18n['upload_logo']) ?>
+                                                </button>
+                                                <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveLogoBtn" data-i18n="remove_logo">
+                                                    <?= $esc($i18n['remove_logo']) ?>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="ec-label" data-i18n="favicon"><?= $esc($i18n['favicon']) ?></label>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <img src="" alt="Favicon" id="adminFaviconPreview" class="ec-brand-logo d-none">
+                                                <input type="file" id="adminFaviconInput" class="d-none" accept=".ico,.png,.svg">
+                                                <button type="button" class="btn btn-sm ec-btn-outline" id="adminUploadFaviconBtn" data-i18n="upload_favicon">
+                                                    <?= $esc($i18n['upload_favicon']) ?>
+                                                </button>
+                                                <button type="button" class="btn btn-sm ec-btn-outline d-none" id="adminRemoveFaviconBtn" data-i18n="remove_favicon">
+                                                    <?= $esc($i18n['remove_favicon']) ?>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
 
                                 <div class="d-flex justify-content-end">
                                     <button type="button" class="btn btn-sm ec-btn-accent" id="saveBrandingBtn" data-i18n="save">
@@ -274,24 +279,31 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                         <label class="ec-label" for="ragEmbedProvider" data-i18n="embedding_provider"><?= $esc($i18n['embedding_provider']) ?></label>
                                         <select class="form-select form-select-sm ec-input" id="ragEmbedProvider"></select>
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-6">
                                         <label class="ec-label" for="ragEmbedModel" data-i18n="embedding_model"><?= $esc($i18n['embedding_model']) ?></label>
                                         <input type="text" class="form-control form-control-sm ec-input" id="ragEmbedModel" dir="ltr" placeholder="text-embedding-3-small">
                                     </div>
-                                    <div class="col-md-2">
-                                        <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
-                                            <option value="0" data-i18n="dimension_auto"><?= $esc($i18n['dimension_auto']) ?></option>
-                                            <option value="256">256</option>
-                                            <option value="512">512</option>
-                                            <option value="768">768</option>
-                                            <option value="1024">1024</option>
-                                            <option value="1536">1536</option>
-                                            <option value="3072">3072</option>
-                                        </select>
-                                    </div>
                                 </div>
-                                <div class="form-text small text-secondary mt-2" data-i18n="embedding_hint"><?= $esc($i18n['embedding_hint']) ?></div>
+                                <details class="ec-advanced">
+                                    <summary data-i18n="advanced"><?= $esc($i18n['advanced']) ?></summary>
+                                    <div class="row g-2 mt-2">
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
+                                                <option value="0" data-i18n="dimension_auto"><?= $esc($i18n['dimension_auto']) ?></option>
+                                                <option value="256">256</option>
+                                                <option value="512">512</option>
+                                                <option value="768">768</option>
+                                                <option value="1024">1024</option>
+                                                <option value="1536">1536</option>
+                                                <option value="3072">3072</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <div class="form-text small text-secondary mt-md-4" data-i18n="embedding_hint"><?= $esc($i18n['embedding_hint']) ?></div>
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
 
                             <div class="ec-provider-card mb-3">
@@ -305,19 +317,24 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                         <label class="ec-label" for="ragOcrModel" data-i18n="ocr_model"><?= $esc($i18n['ocr_model']) ?></label>
                                         <input type="text" class="form-control form-control-sm ec-input" id="ragOcrModel" dir="ltr" placeholder="gemini-2.5-flash">
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
-                                        <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
-                                            <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
-                                            <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="ec-label">&nbsp;</label>
-                                        <div class="small text-secondary" id="ragOcrStrategy"></div>
-                                    </div>
                                 </div>
-                                <div class="form-text small text-secondary" data-i18n="ocr_hint"><?= $esc($i18n['ocr_hint']) ?></div>
+                                <details class="ec-advanced">
+                                    <summary data-i18n="advanced"><?= $esc($i18n['advanced']) ?></summary>
+                                    <div class="row g-2 mt-2">
+                                        <div class="col-md-6">
+                                            <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
+                                                <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
+                                                <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="ec-label">&nbsp;</label>
+                                            <div class="small text-secondary" id="ragOcrStrategy"></div>
+                                        </div>
+                                    </div>
+                                </details>
+                                <div class="form-text small text-secondary mt-2" data-i18n="ocr_hint"><?= $esc($i18n['ocr_hint']) ?></div>
                             </div>
 
                             <div class="ec-provider-card">
@@ -457,24 +474,6 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     <input type="text" class="form-control form-control-sm ec-input" id="adminMaintenanceMessage" maxlength="300" placeholder="...">
                                 </div>
 
-                                <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
-                                    <span class="ec-setting-name" data-i18n="guest_mode"><?= $esc($i18n['guest_mode']) ?></span>
-                                    <div class="form-check form-switch m-0">
-                                        <input class="form-check-input" type="checkbox" id="adminGuestEnabled">
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="ec-label" for="adminGuestLimit" data-i18n="guest_daily_limit"><?= $esc($i18n['guest_daily_limit']) ?></label>
-                                    <input type="number" min="0" max="1000" class="form-control form-control-sm ec-input" id="adminGuestLimit">
-                                    <div class="form-text small text-secondary"><?= $esc($i18n['guest_chat_hint']) ?></div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="ec-label" for="adminGuestMode" data-i18n="guest_chat_mode"><?= $esc($i18n['guest_chat_mode']) ?></label>
-                                    <select class="form-select form-select-sm ec-input" id="adminGuestMode"></select>
-                                </div>
-
                                 <div class="d-flex align-items-center justify-content-between mb-3">
                                     <span class="ec-setting-name" data-i18n="show_token_counter"><?= $esc($i18n['show_token_counter']) ?></span>
                                     <div class="form-check form-switch m-0">
@@ -482,17 +481,40 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     </div>
                                 </div>
 
-                                <div class="d-flex align-items-center justify-content-between mb-3">
-                                    <span class="ec-setting-name" data-i18n="allow_registration"><?= $esc($i18n['allow_registration'] ?? 'Allow Public Registration') ?></span>
-                                    <div class="form-check form-switch m-0">
-                                        <input class="form-check-input" type="checkbox" id="adminAllowRegistration">
-                                    </div>
-                                </div>
+                                <details class="ec-advanced">
+                                    <summary data-i18n="advanced"><?= $esc($i18n['advanced']) ?></summary>
+                                    <div class="mt-2">
+                                        <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
+                                            <span class="ec-setting-name" data-i18n="guest_mode"><?= $esc($i18n['guest_mode']) ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="adminGuestEnabled">
+                                            </div>
+                                        </div>
 
-                                <div class="mb-3">
-                                    <label class="ec-label" for="adminDailyTokenLimit" data-i18n="daily_token_limit"><?= $esc($i18n['daily_token_limit'] ?? 'Daily Token Limit per User (0 = unlimited)') ?></label>
-                                    <input type="number" min="0" class="form-control form-control-sm ec-input" id="adminDailyTokenLimit" value="0">
-                                </div>
+                                        <div class="mb-3">
+                                            <label class="ec-label" for="adminGuestLimit" data-i18n="guest_daily_limit"><?= $esc($i18n['guest_daily_limit']) ?></label>
+                                            <input type="number" min="0" max="1000" class="form-control form-control-sm ec-input" id="adminGuestLimit">
+                                            <div class="form-text small text-secondary"><?= $esc($i18n['guest_chat_hint']) ?></div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="ec-label" for="adminGuestMode" data-i18n="guest_chat_mode"><?= $esc($i18n['guest_chat_mode']) ?></label>
+                                            <select class="form-select form-select-sm ec-input" id="adminGuestMode"></select>
+                                        </div>
+
+                                        <div class="d-flex align-items-center justify-content-between mb-3">
+                                            <span class="ec-setting-name" data-i18n="allow_registration"><?= $esc($i18n['allow_registration'] ?? 'Allow Public Registration') ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="adminAllowRegistration">
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="ec-label" for="adminDailyTokenLimit" data-i18n="daily_token_limit"><?= $esc($i18n['daily_token_limit'] ?? 'Daily Token Limit per User (0 = unlimited)') ?></label>
+                                            <input type="number" min="0" class="form-control form-control-sm ec-input" id="adminDailyTokenLimit" value="0">
+                                        </div>
+                                    </div>
+                                </details>
 
                                 <div class="d-flex justify-content-end">
                                     <button type="button" class="btn btn-sm ec-btn-accent" id="saveSystemSettingsBtn" data-i18n="save">

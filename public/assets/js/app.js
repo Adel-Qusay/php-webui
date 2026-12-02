@@ -2103,12 +2103,11 @@
             meta.textContent = `${t(`announcement_status_${status}`, status)} · ${t(audienceKey, item.audience || 'all')}`;
             const excerpt = document.createElement('div');
             excerpt.className = 'small text-secondary text-truncate';
-            excerpt.style.maxWidth = '520px';
             excerpt.textContent = String(item.body || '');
             info.append(title, meta, excerpt);
 
             const actions = document.createElement('div');
-            actions.className = 'd-flex gap-1 flex-shrink-0';
+            actions.className = 'd-flex gap-1 flex-shrink-0 ec-announcement-actions';
 
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
@@ -2122,15 +2121,25 @@
             delBtn.className = 'btn btn-sm ec-btn-outline text-danger';
             delBtn.innerHTML = '<i class="bi bi-trash"></i>';
             delBtn.title = t('delete_announcement', 'Delete');
-            delBtn.addEventListener('click', async () => {
-                if (!window.confirm(t('confirm_delete', 'Are you sure?'))) return;
-                try {
-                    await apiFetch(`/api/admin/announcements/${Number(item.id)}`, { method: 'DELETE' });
-                    alertify.success(t('deleted_success', 'Deleted'));
-                    await loadAdminAnnouncements();
-                } catch (err) {
-                    alertify.error(err.message);
-                }
+            delBtn.addEventListener('click', () => {
+                alertify.confirm(
+                    t('delete', 'Delete'),
+                    t('confirm_delete_announcement', 'Delete this announcement?'),
+                    async () => {
+                        delBtn.disabled = true;
+                        try {
+                            await apiFetch(`/api/admin/announcements/${Number(item.id)}`, { method: 'DELETE' });
+                            alertify.success(t('deleted_success', 'Deleted'));
+                            await loadAdminAnnouncements();
+                            await loadAnnouncements(false);
+                        } catch (err) {
+                            alertify.error(err.message);
+                        } finally {
+                            delBtn.disabled = false;
+                        }
+                    },
+                    () => {}
+                );
             });
 
             actions.append(editBtn, delBtn);
@@ -2383,6 +2392,10 @@
 
     function userStatsHtml(u) {
         const kb = Math.round(Number(u.files_bytes || 0) / 1024);
+        const dailyLimit = Number(u.daily_token_limit || 0);
+        const dailyCard = dailyLimit > 0
+            ? statCardHtml(t('daily_usage', 'Daily token usage'), `${Number(u.usage_today || 0)} / ${dailyLimit}`)
+            : '';
         let html = `
             <div class="row g-2 mb-3">
                 ${statCardHtml(t('stat_conversations', 'Conversations'), u.conversations || 0)}
@@ -2390,6 +2403,7 @@
                 ${statCardHtml(t('stat_tokens', 'Total Tokens'), u.total_tokens || 0)}
                 ${statCardHtml(t('stat_avg_speed', 'Avg Speed'), `${u.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
                 ${statCardHtml(t('stat_files', 'Uploaded Files'), `${u.files_count || 0} (${kb} KB)`)}
+                ${dailyCard}
             </div>
         `;
 
@@ -2834,36 +2848,41 @@
                     <label class="ec-label">${R.escapeHtml(t('provider_driver', 'Driver'))}</label>
                     <select class="form-select form-select-sm ec-input" data-field="driver">${driverOptions}</select>
                 </div>
-                <div class="col-12">
-                    <label class="ec-label">${R.escapeHtml(t('api_endpoint', 'API Endpoint'))}</label>
-                    <input type="url" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_endpoint" value="${R.escapeHtml(p.api_endpoint || '')}" placeholder="https://api.example.com/v1/chat/completions">
-                    <div class="form-text small text-secondary">${R.escapeHtml(t('local_endpoint_hint', 'Private/local endpoints must be allowlisted in SSRF_ALLOWED_HOSTS.'))}</div>
-                </div>
                 <div class="col-md-6">
                     <label class="ec-label">${R.escapeHtml(t('api_key', 'API Key'))}</label>
                     <input type="password" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_key" value="" placeholder="${R.escapeHtml(t('api_key_placeholder', 'Enter API key'))}" autocomplete="off">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="ec-label">${R.escapeHtml(t('default_model', 'Default Model'))}</label>
                     <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="default_model" value="${R.escapeHtml(p.default_model || '')}">
                 </div>
-                <div class="col-md-2">
-                    <label class="ec-label">${R.escapeHtml(t('timeout_seconds', 'Timeout'))}</label>
-                    <input type="number" class="form-control form-control-sm ec-input" min="10" max="300" data-field="timeout_seconds" value="${Number(p.timeout_seconds || 60)}">
-                </div>
-                <div class="col-12">
-                    <label class="ec-label">${R.escapeHtml(t('models_list', 'Models'))}</label>
-                    <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="models" value="${R.escapeHtml((p.models || []).join(', '))}">
-                </div>
-                <div class="col-12">
-                    <label class="ec-label">Capabilities</label>
-                    <div class="d-flex gap-3 flex-wrap small">
-                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="chat" ${(p.capabilities || ['chat']).includes('chat') ? 'checked' : ''}> Chat</label>
-                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="embedding" ${(p.capabilities || []).includes('embedding') ? 'checked' : ''}> Embeddings</label>
-                        <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="ocr" ${(p.capabilities || []).includes('ocr') ? 'checked' : ''}> OCR</label>
+            </div>
+            <details class="ec-advanced">
+                <summary>${R.escapeHtml(t('advanced', 'Advanced options'))}</summary>
+                <div class="row g-2 mt-2">
+                    <div class="col-12">
+                        <label class="ec-label">${R.escapeHtml(t('api_endpoint', 'API Endpoint'))}</label>
+                        <input type="url" class="form-control form-control-sm ec-input" dir="ltr" data-field="api_endpoint" value="${R.escapeHtml(p.api_endpoint || '')}" placeholder="https://api.example.com/v1/chat/completions">
+                        <div class="form-text small text-secondary">${R.escapeHtml(t('local_endpoint_hint', 'Private/local endpoints must be allowlisted in SSRF_ALLOWED_HOSTS.'))}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="ec-label">${R.escapeHtml(t('timeout_seconds', 'Timeout'))}</label>
+                        <input type="number" class="form-control form-control-sm ec-input" min="10" max="300" data-field="timeout_seconds" value="${Number(p.timeout_seconds || 60)}">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="ec-label">${R.escapeHtml(t('models_list', 'Models'))}</label>
+                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" data-field="models" value="${R.escapeHtml((p.models || []).join(', '))}">
+                    </div>
+                    <div class="col-12">
+                        <label class="ec-label">Capabilities</label>
+                        <div class="d-flex gap-3 flex-wrap small">
+                            <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="chat" ${(p.capabilities || ['chat']).includes('chat') ? 'checked' : ''}> Chat</label>
+                            <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="embedding" ${(p.capabilities || []).includes('embedding') ? 'checked' : ''}> Embeddings</label>
+                            <label class="form-check m-0"><input class="form-check-input" type="checkbox" data-cap="ocr" ${(p.capabilities || []).includes('ocr') ? 'checked' : ''}> OCR</label>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </details>
             <div class="d-flex justify-content-end gap-2 mt-3">
                 ${!isNew ? `<button type="button" class="btn btn-sm ec-btn-outline" data-action="test">${R.escapeHtml(t('test_connection', 'Test'))}</button>` : ''}
                 ${!isNew ? `<button type="button" class="btn btn-sm ec-btn-outline" data-action="delete">${R.escapeHtml(t('delete', 'Delete'))}</button>` : ''}
@@ -2962,11 +2981,14 @@
                         <label class="ec-label">${R.escapeHtml(t('temperature', 'Temp'))}</label>
                         <input type="number" step="0.1" min="0" max="2" class="form-control form-control-sm ec-input" data-mode-field="temperature" value="${Number(m.temperature ?? 0.7)}">
                     </div>
-                    <div class="col-12">
+                </div>
+                <details class="ec-advanced">
+                    <summary>${R.escapeHtml(t('advanced', 'Advanced options'))}</summary>
+                    <div class="mt-2">
                         <label class="ec-label">${R.escapeHtml(t('system_prompt', 'System Prompt'))}</label>
                         <textarea rows="2" class="form-control form-control-sm ec-input" data-mode-field="system_prompt">${R.escapeHtml(m.system_prompt || '')}</textarea>
                     </div>
-                </div>
+                </details>
             `;
             el.adminModesList.appendChild(card);
         });
