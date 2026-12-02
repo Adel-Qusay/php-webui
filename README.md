@@ -126,7 +126,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
 - Knowledge bases: shared (admin-managed) and personal, with pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
-- Settings organized into clear tabs: Appearance, Account, AI Providers, Modes, Embeddings & OCR, Interface, Users, Platform, API & Security, and Statistics.
+- Settings organized into five sections: **Appearance & customization**, **Account**, **Artificial intelligence** (providers, modes, embeddings & OCR), **Access & security** (users, external API, guardrails), and **System management** (statistics, maintenance, registration, guests, quotas, announcements). Each section starts with a title and short description and groups related options into cards.
 - External REST API toggle with a rotatable bearer token.
 - Admin announcements: broadcast a message to everyone, registered users only, or guests only; it appears once as a popup and stays in the notification bell. Optional schedule, type, and dismissibility.
 

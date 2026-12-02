@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Admin announcements with audience targeting (everyone, registered users, or guests), optional scheduling, type, and dismissibility. Each announcement shows once as a popup and remains available in a notification bell, with per-viewer read tracking.
+- Settings reorganized into five functional sections (Appearance & customization, Account, Artificial intelligence, Access & security, System management) with section titles and descriptions, functional cards, collapsible advanced options, consistent save buttons, and permission-based visibility. Legacy setting links still resolve to the right section.
 
 ### Planned
 

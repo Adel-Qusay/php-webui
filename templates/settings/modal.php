@@ -20,45 +20,25 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                     </div>
                     <div class="ec-settings-tabs" id="settingsTabs">
                         <button type="button" class="ec-settings-tab is-active" data-settings-tab="appearance">
-                            <i class="bi bi-circle-half"></i>
-                            <span data-i18n="appearance"><?= $esc($i18n['appearance']) ?></span>
-                        </button>
-                        <button type="button" class="ec-settings-tab" data-settings-tab="statistics">
-                            <i class="bi bi-bar-chart-line"></i>
-                            <span data-i18n="statistics"><?= $esc($i18n['statistics']) ?></span>
+                            <i class="bi bi-palette"></i>
+                            <span data-i18n="appearance_section"><?= $esc($i18n['appearance_section']) ?></span>
                         </button>
                         <button type="button" class="ec-settings-tab" data-settings-tab="account">
                             <i class="bi bi-person-circle"></i>
-                            <span data-i18n="account"><?= $esc($i18n['account']) ?></span>
+                            <span data-i18n="account_section"><?= $esc($i18n['account_section']) ?></span>
                         </button>
                         <?php if ($isAdmin): ?>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="providers">
+                            <button type="button" class="ec-settings-tab" data-settings-tab="ai">
                                 <i class="bi bi-cpu"></i>
-                                <span data-i18n="providers"><?= $esc($i18n['providers']) ?></span>
+                                <span data-i18n="ai_section"><?= $esc($i18n['ai_section']) ?></span>
                             </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="modes">
-                                <i class="bi bi-sliders"></i>
-                                <span data-i18n="modes"><?= $esc($i18n['modes']) ?></span>
-                            </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="embeddings_ocr">
-                                <i class="bi bi-cpu-fill"></i>
-                                <span data-i18n="embeddings_ocr"><?= $esc($i18n['embeddings_ocr']) ?></span>
-                            </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="interface">
-                                <i class="bi bi-palette"></i>
-                                <span data-i18n="interface"><?= $esc($i18n['interface']) ?></span>
-                            </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="users">
-                                <i class="bi bi-people"></i>
-                                <span data-i18n="users"><?= $esc($i18n['users']) ?></span>
-                            </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="platform">
-                                <i class="bi bi-gear-wide-connected"></i>
-                                <span data-i18n="platform"><?= $esc($i18n['platform']) ?></span>
-                            </button>
-                            <button type="button" class="ec-settings-tab" data-settings-tab="api">
+                            <button type="button" class="ec-settings-tab" data-settings-tab="access">
                                 <i class="bi bi-shield-lock"></i>
-                                <span data-i18n="api_and_rules"><?= $esc($i18n['api_and_rules']) ?></span>
+                                <span data-i18n="access_section"><?= $esc($i18n['access_section']) ?></span>
+                            </button>
+                            <button type="button" class="ec-settings-tab" data-settings-tab="system">
+                                <i class="bi bi-gear-wide-connected"></i>
+                                <span data-i18n="system_section"><?= $esc($i18n['system_section']) ?></span>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -66,13 +46,19 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
 
                 <div class="ec-settings-content">
                     <div class="ec-settings-content-header">
-                        <h2 class="ec-settings-pane-title" id="settingsPaneTitle" data-i18n="appearance"><?= $esc($i18n['appearance']) ?></h2>
+                        <h2 class="ec-settings-pane-title" id="settingsPaneTitle" data-i18n="appearance_section"><?= $esc($i18n['appearance_section']) ?></h2>
                         <button type="button" class="btn-close ec-btn-close d-none d-md-inline-block" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
                     </div>
 
-                    <!-- Appearance (Theme, Language, Font + Admin Branding & Maintenance) -->
+                    <!-- 1) Appearance & customization -->
                     <div class="ec-settings-pane" data-settings-pane="appearance">
-                        <div class="ec-setting-group mb-3">
+                        <div class="ec-section-header">
+                            <div class="ec-section-title" data-i18n="appearance_section"><?= $esc($i18n['appearance_section']) ?></div>
+                            <div class="ec-section-desc" data-i18n="section_appearance_desc"><?= $esc($i18n['section_appearance_desc']) ?></div>
+                        </div>
+
+                        <div class="ec-provider-card mb-3">
+                            <div class="ec-card-title" data-i18n="theme_and_language"><?= $esc($i18n['theme_and_language']) ?></div>
                             <div class="ec-setting-row">
                                 <div class="ec-setting-name" data-i18n="theme"><?= $esc($i18n['theme']) ?></div>
                                 <select id="settingThemeSelect" class="form-select form-select-sm ec-select-compact">
@@ -104,277 +90,9 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                             </div>
                         </div>
 
-                        
-                    </div>
-
-                    <!-- Statistics -->
-                    <div class="ec-settings-pane d-none" data-settings-pane="statistics">
-                        <div id="statsContainer" class="ec-admin-list">
-                            <div class="text-secondary small">...</div>
-                        </div>
-                    </div>
-
-                    <!-- Account -->
-                    <div class="ec-settings-pane d-none" data-settings-pane="account">
-                        <div class="ec-setting-group">
-                            <div class="ec-setting-row">
-                                <div class="d-flex align-items-center gap-3">
-                                    <span class="ec-avatar-circle ec-avatar-lg"><?= $esc($userInitial) ?></span>
-                                    <div>
-                                        <div class="ec-setting-name"><?= $esc((string) $user['name']) ?></div>
-                                        <div class="ec-setting-desc"><?= $esc((string) $user['email']) ?></div>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn btn-sm ec-btn-outline" id="signOutBtn" data-i18n="sign_out">
-                                    <?= $esc($i18n['sign_out']) ?>
-                                </button>
-                            </div>
-                            <div class="ec-setting-row">
-                                <span class="ec-setting-name" data-i18n="account"><?= $esc($i18n['account']) ?></span>
-                                <span class="ec-role-pill"><?= $esc(($user['role'] === 'admin') ? $i18n['role_admin'] : $i18n['role_user']) ?></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <?php if ($isAdmin): ?>
-                        <!-- AI Providers (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="providers">
-                            <div class="d-flex justify-content-end mb-2">
-                                <button type="button" class="btn btn-sm ec-btn-outline" id="addCustomProviderBtn">
-                                    <i class="bi bi-plus-lg"></i>
-                                    <span data-i18n="add_provider"><?= $esc($i18n['add_provider']) ?></span>
-                                </button>
-                            </div>
-                            <div id="adminProvidersList" class="ec-admin-list"></div>
-                        </div>
-
-                        <!-- Modes (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="modes">
-                            <div id="adminModesList" class="ec-admin-list"></div>
-                            <div class="mt-3 d-flex justify-content-end">
-                                <button type="button" class="btn btn-sm ec-btn-accent" id="saveModesBtn" data-i18n="save">
-                                    <?= $esc($i18n['save']) ?>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- API & Guardrails (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="api">
-                            <div class="ec-admin-list">
-                                <div class="ec-provider-card">
-                                    <div class="mb-3">
-                                        <label class="ec-label" for="adminGlobalSystemPrompt" data-i18n="global_system_prompt"><?= $esc($i18n['global_system_prompt']) ?></label>
-                                        <textarea rows="3" class="form-control form-control-sm ec-input" id="adminGlobalSystemPrompt" maxlength="8000" placeholder="..."></textarea>
-                                        <div class="ec-setting-desc mt-1" data-i18n="global_system_prompt_hint"><?= $esc($i18n['global_system_prompt_hint']) ?></div>
-                                    </div>
-
-                                    
-
-                                    <div class="ec-settings-divider my-3"></div>
-
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <strong class="small" data-i18n="external_api"><?= $esc($i18n['external_api']) ?></strong>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="adminExternalApiEnabled">
-                                        </div>
-                                    </div>
-
-                                    <div class="mb-2">
-                                        <label class="ec-label" data-i18n="external_api_endpoint"><?= $esc($i18n['external_api_endpoint']) ?></label>
-                                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminExternalApiEndpoint" readonly>
-                                    </div>
-
-                                    <div class="mb-2">
-                                        <label class="ec-label" data-i18n="external_api_key"><?= $esc($i18n['external_api_key']) ?></label>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="ec-role-pill" id="adminApiKeyPrefix">—</span>
-                                            <button type="button" class="btn btn-sm ec-btn-outline" id="adminGenerateApiKeyBtn" data-i18n="generate_api_key">
-                                                <?= $esc($i18n['generate_api_key']) ?>
-                                            </button>
-                                        </div>
-                                        <div class="mt-2 d-none" id="adminNewApiKeyBox">
-                                            <div class="ec-setting-desc mb-1" data-i18n="api_key_copy_once"><?= $esc($i18n['api_key_copy_once']) ?></div>
-                                            <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminNewApiKeyValue" readonly>
-                                        </div>
-                                    </div>
-
-                                    <div class="mt-3 d-flex justify-content-end">
-                                        <button type="button" class="btn btn-sm ec-btn-accent" id="savePlatformBtn" data-i18n="save">
-                                            <?= $esc($i18n['save']) ?>
-                                        </button>
-                                    </div>
-                                </div>
-                                
-                            </div>
-                        </div>
-
-                        <!-- Embeddings & OCR (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="embeddings_ocr">
-                            <div class="ec-admin-list">
-                                <div class="ec-provider-card">
-                                    <div class="fw-semibold small mb-2" data-i18n="embeddings"><?= $esc($i18n['embeddings']) ?></div>
-                                    <div class="row g-2">
-                                        <div class="col-md-6">
-                                            <label class="ec-label" for="ragEmbedProvider" data-i18n="embedding_provider"><?= $esc($i18n['embedding_provider']) ?></label>
-                                            <select class="form-select form-select-sm ec-input" id="ragEmbedProvider"></select>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="ragEmbedModel" data-i18n="embedding_model"><?= $esc($i18n['embedding_model']) ?></label>
-                                            <input type="text" class="form-control form-control-sm ec-input" id="ragEmbedModel" dir="ltr" placeholder="text-embedding-3-small">
-                                        </div>
-                                        <div class="col-md-2">
-                                            <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
-                                            <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
-                                                <option value="0" data-i18n="dimension_auto"><?= $esc($i18n['dimension_auto']) ?></option>
-                                                <option value="256">256</option>
-                                                <option value="512">512</option>
-                                                <option value="768">768</option>
-                                                <option value="1024">1024</option>
-                                                <option value="1536">1536</option>
-                                                <option value="3072">3072</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-text small text-secondary mt-2" data-i18n="embedding_hint"><?= $esc($i18n['embedding_hint']) ?></div>
-                                </div>
-
-                                <div class="ec-provider-card">
-                                    <div class="fw-semibold small mb-2" data-i18n="ocr"><?= $esc($i18n['ocr']) ?></div>
-                                    <div class="row g-2">
-                                        <div class="col-md-6">
-                                            <label class="ec-label" for="ragOcrProvider" data-i18n="ocr_provider"><?= $esc($i18n['ocr_provider']) ?></label>
-                                            <select class="form-select form-select-sm ec-input" id="ragOcrProvider"></select>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <label class="ec-label" for="ragOcrModel" data-i18n="ocr_model"><?= $esc($i18n['ocr_model']) ?></label>
-                                            <input type="text" class="form-control form-control-sm ec-input" id="ragOcrModel" dir="ltr" placeholder="gemini-2.5-flash">
-                                        </div>
-                                        <div class="col-md-6">
-                                            <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
-                                            <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
-                                                <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
-                                                <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
-                                            </select>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <label class="ec-label">&nbsp;</label>
-                                            <div class="small text-secondary" id="ragOcrStrategy"></div>
-                                        </div>
-                                    </div>
-                                    <div class="form-text small text-secondary" data-i18n="ocr_hint"><?= $esc($i18n['ocr_hint']) ?></div>
-                                </div>
-
-                                <div class="ec-provider-card">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <span class="ec-setting-name" data-i18n="rag_enabled"><?= $esc($i18n['rag_enabled']) ?></span>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="ragEnabledInput">
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <div class="pe-3">
-                                            <div class="ec-setting-name" data-i18n="rag_strict"><?= $esc($i18n['rag_strict']) ?></div>
-                                            <div class="ec-setting-desc" data-i18n="rag_strict_hint"><?= $esc($i18n['rag_strict_hint']) ?></div>
-                                        </div>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="ragStrictInput">
-                                        </div>
-                                    </div>
-                                    <div class="row g-2">
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="ragTopK" data-i18n="rag_top_k"><?= $esc($i18n['rag_top_k']) ?></label>
-                                            <input type="number" min="1" max="20" class="form-control form-control-sm ec-input" id="ragTopK">
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="ragMaxContext" data-i18n="rag_max_context"><?= $esc($i18n['rag_max_context']) ?></label>
-                                            <input type="number" min="500" max="20000" step="100" class="form-control form-control-sm ec-input" id="ragMaxContext">
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="ragMaxPages" data-i18n="rag_max_pages"><?= $esc($i18n['rag_max_pages']) ?></label>
-                                            <input type="number" min="1" max="1000" class="form-control form-control-sm ec-input" id="ragMaxPages">
-                                        </div>
-                                    </div>
-                                    <div class="d-flex justify-content-end mt-3">
-                                        <button type="button" class="btn btn-sm ec-btn-accent" id="ragSaveSettingsBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                                            <!-- Interface (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="interface">
-                            <div class="ec-admin-list">
-                                <div class="ec-provider-card">
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <div class="fw-semibold small" data-i18n="welcome_section"><?= $esc($i18n['welcome_section']) ?></div>
-                                        <select class="form-select form-select-sm ec-select-compact" id="adminInterfaceLang" aria-label="<?= $esc($i18n['language']) ?>">
-                                            <option value="en">English</option>
-                                            <option value="ar">العربية</option>
-                                            <option value="fr">Français</option>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="ec-label" for="adminWelcomeTitle" data-i18n="welcome_title"><?= $esc($i18n['welcome_title']) ?></label>
-                                        <input type="text" class="form-control form-control-sm ec-input" id="adminWelcomeTitle" maxlength="120" placeholder="<?= $esc($i18n['welcome_title']) ?>">
-                                        <div class="form-text small text-secondary"><?= $esc($i18n['welcome_title_hint']) ?></div>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="ec-setting-name" data-i18n="welcome_animation"><?= $esc($i18n['welcome_animation']) ?></span>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="adminWelcomeAnimation">
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <span class="ec-setting-name" data-i18n="suggestions_enabled"><?= $esc($i18n['suggestions_enabled']) ?></span>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="adminSuggestionsEnabled">
-                                        </div>
-                                    </div>
-                                    <div id="adminSuggestionsList" class="ec-admin-list"></div>
-                                    <button type="button" class="btn btn-sm ec-btn-outline mt-2" id="adminAddSuggestionBtn">
-                                        <i class="bi bi-plus-lg"></i> <span data-i18n="add_suggestion"><?= $esc($i18n['add_suggestion']) ?></span>
-                                    </button>
-                                </div>
-
-                                <div class="ec-provider-card">
-                                    <div class="fw-semibold small mb-2" data-i18n="theme_colors"><?= $esc($i18n['theme_colors']) ?></div>
-                                    <div class="row g-2">
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="adminThemePreset" data-i18n="theme_preset"><?= $esc($i18n['theme_preset']) ?></label>
-                                            <select class="form-select form-select-sm ec-input" id="adminThemePreset">
-                                                <option value="default" data-i18n="preset_default"><?= $esc($i18n['preset_default']) ?></option>
-                                                <option value="ocean" data-i18n="preset_ocean"><?= $esc($i18n['preset_ocean']) ?></option>
-                                                <option value="violet" data-i18n="preset_violet"><?= $esc($i18n['preset_violet']) ?></option>
-                                                <option value="emerald" data-i18n="preset_emerald"><?= $esc($i18n['preset_emerald']) ?></option>
-                                                <option value="rose" data-i18n="preset_rose"><?= $esc($i18n['preset_rose']) ?></option>
-                                                <option value="amber" data-i18n="preset_amber"><?= $esc($i18n['preset_amber']) ?></option>
-                                                <option value="custom" data-i18n="preset_custom"><?= $esc($i18n['preset_custom']) ?></option>
-                                            </select>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="adminThemeAccent" data-i18n="accent_color"><?= $esc($i18n['accent_color']) ?></label>
-                                            <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccent" value="#2684FF">
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="ec-label" for="adminThemeAccentHover" data-i18n="accent_hover"><?= $esc($i18n['accent_hover']) ?></label>
-                                            <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccentHover" value="#1A73E8">
-                                        </div>
-                                    </div>
-                                    <div class="ec-theme-preview mt-3" id="adminThemePreview">
-                                        <span class="ec-theme-dot"></span>
-                                        <span class="ec-theme-chip">Aa</span>
-                                        <button type="button" class="btn btn-sm ec-btn-accent" tabindex="-1" data-i18n="preview"><?= $esc($i18n['preview']) ?></button>
-                                    </div>
-                                    <div class="d-flex justify-content-end mt-3">
-                                        <button type="button" class="btn btn-sm ec-btn-accent" id="saveInterfaceBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Platform (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="platform">
-                            <div class="ec-admin-list">
-                            <div class="ec-provider-card">
+                        <?php if ($isAdmin): ?>
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="branding"><?= $esc($i18n['branding']) ?></div>
                                 <div class="mb-3">
                                     <label class="ec-label" for="adminSiteName" data-i18n="site_name"><?= $esc($i18n['site_name']) ?></label>
                                     <input type="text" class="form-control form-control-sm ec-input" id="adminSiteName" maxlength="60">
@@ -413,6 +131,320 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     <input type="text" class="form-control form-control-sm ec-input" id="adminFooterText" maxlength="300" placeholder="...">
                                 </div>
 
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveBrandingBtn" data-i18n="save">
+                                        <?= $esc($i18n['save']) ?>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="ec-card-title mb-0" data-i18n="welcome_section"><?= $esc($i18n['welcome_section']) ?></div>
+                                    <select class="form-select form-select-sm ec-select-compact" id="adminInterfaceLang" aria-label="<?= $esc($i18n['language']) ?>">
+                                        <option value="en">English</option>
+                                        <option value="ar">العربية</option>
+                                        <option value="fr">Français</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminWelcomeTitle" data-i18n="welcome_title"><?= $esc($i18n['welcome_title']) ?></label>
+                                    <input type="text" class="form-control form-control-sm ec-input" id="adminWelcomeTitle" maxlength="120" placeholder="<?= $esc($i18n['welcome_title']) ?>">
+                                    <div class="form-text small text-secondary"><?= $esc($i18n['welcome_title_hint']) ?></div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="ec-setting-name" data-i18n="welcome_animation"><?= $esc($i18n['welcome_animation']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminWelcomeAnimation">
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <span class="ec-setting-name" data-i18n="suggestions_enabled"><?= $esc($i18n['suggestions_enabled']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminSuggestionsEnabled">
+                                    </div>
+                                </div>
+                                <div id="adminSuggestionsList" class="ec-admin-list"></div>
+                                <button type="button" class="btn btn-sm ec-btn-outline mt-2" id="adminAddSuggestionBtn">
+                                    <i class="bi bi-plus-lg"></i> <span data-i18n="add_suggestion"><?= $esc($i18n['add_suggestion']) ?></span>
+                                </button>
+                            </div>
+
+                            <div class="ec-provider-card">
+                                <div class="ec-card-title" data-i18n="theme_colors"><?= $esc($i18n['theme_colors']) ?></div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminThemePreset" data-i18n="theme_preset"><?= $esc($i18n['theme_preset']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminThemePreset">
+                                            <option value="default" data-i18n="preset_default"><?= $esc($i18n['preset_default']) ?></option>
+                                            <option value="ocean" data-i18n="preset_ocean"><?= $esc($i18n['preset_ocean']) ?></option>
+                                            <option value="violet" data-i18n="preset_violet"><?= $esc($i18n['preset_violet']) ?></option>
+                                            <option value="emerald" data-i18n="preset_emerald"><?= $esc($i18n['preset_emerald']) ?></option>
+                                            <option value="rose" data-i18n="preset_rose"><?= $esc($i18n['preset_rose']) ?></option>
+                                            <option value="amber" data-i18n="preset_amber"><?= $esc($i18n['preset_amber']) ?></option>
+                                            <option value="custom" data-i18n="preset_custom"><?= $esc($i18n['preset_custom']) ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminThemeAccent" data-i18n="accent_color"><?= $esc($i18n['accent_color']) ?></label>
+                                        <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccent" value="#2684FF">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminThemeAccentHover" data-i18n="accent_hover"><?= $esc($i18n['accent_hover']) ?></label>
+                                        <input type="color" class="form-control form-control-color ec-input w-100" id="adminThemeAccentHover" value="#1A73E8">
+                                    </div>
+                                </div>
+                                <div class="ec-theme-preview mt-3" id="adminThemePreview">
+                                    <span class="ec-theme-dot"></span>
+                                    <span class="ec-theme-chip">Aa</span>
+                                    <button type="button" class="btn btn-sm ec-btn-accent" tabindex="-1" data-i18n="preview"><?= $esc($i18n['preview']) ?></button>
+                                </div>
+                                <div class="d-flex justify-content-end mt-3">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveInterfaceBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- 2) Account -->
+                    <div class="ec-settings-pane d-none" data-settings-pane="account">
+                        <div class="ec-section-header">
+                            <div class="ec-section-title" data-i18n="account_section"><?= $esc($i18n['account_section']) ?></div>
+                            <div class="ec-section-desc" data-i18n="section_account_desc"><?= $esc($i18n['section_account_desc']) ?></div>
+                        </div>
+                        <div class="ec-provider-card">
+                            <div class="ec-setting-row">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="ec-avatar-circle ec-avatar-lg"><?= $esc($userInitial) ?></span>
+                                    <div>
+                                        <div class="ec-setting-name"><?= $esc((string) $user['name']) ?></div>
+                                        <div class="ec-setting-desc"><?= $esc((string) $user['email']) ?></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm ec-btn-outline" id="signOutBtn" data-i18n="sign_out">
+                                    <?= $esc($i18n['sign_out']) ?>
+                                </button>
+                            </div>
+                            <div class="ec-setting-row">
+                                <span class="ec-setting-name" data-i18n="account"><?= $esc($i18n['account']) ?></span>
+                                <span class="ec-role-pill"><?= $esc(($user['role'] === 'admin') ? $i18n['role_admin'] : $i18n['role_user']) ?></span>
+                            </div>
+                        </div>
+                        <div class="ec-provider-card mt-3">
+                            <div class="ec-card-title" data-i18n="your_activity"><?= $esc($i18n['your_activity']) ?></div>
+                            <div id="userStatsContainer" class="ec-admin-list">
+                                <div class="text-secondary small">...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if ($isAdmin): ?>
+                        <!-- 3) Artificial intelligence -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="ai">
+                            <div class="ec-section-header">
+                                <div class="ec-section-title" data-i18n="ai_section"><?= $esc($i18n['ai_section']) ?></div>
+                                <div class="ec-section-desc" data-i18n="section_ai_desc"><?= $esc($i18n['section_ai_desc']) ?></div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+                                    <div class="ec-card-title mb-0" data-i18n="ai_providers"><?= $esc($i18n['ai_providers']) ?></div>
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="addCustomProviderBtn">
+                                        <i class="bi bi-plus-lg"></i>
+                                        <span data-i18n="add_provider"><?= $esc($i18n['add_provider']) ?></span>
+                                    </button>
+                                </div>
+                                <div id="adminProvidersList" class="ec-admin-list"></div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="modes_and_models"><?= $esc($i18n['modes_and_models']) ?></div>
+                                <div id="adminModesList" class="ec-admin-list"></div>
+                                <div class="mt-3 d-flex justify-content-end">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveModesBtn" data-i18n="save">
+                                        <?= $esc($i18n['save']) ?>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="embeddings"><?= $esc($i18n['embeddings']) ?></div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="ec-label" for="ragEmbedProvider" data-i18n="embedding_provider"><?= $esc($i18n['embedding_provider']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="ragEmbedProvider"></select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="ragEmbedModel" data-i18n="embedding_model"><?= $esc($i18n['embedding_model']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" id="ragEmbedModel" dir="ltr" placeholder="text-embedding-3-small">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="ec-label" for="ragEmbedDim" data-i18n="embedding_dim"><?= $esc($i18n['embedding_dim']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="ragEmbedDim">
+                                            <option value="0" data-i18n="dimension_auto"><?= $esc($i18n['dimension_auto']) ?></option>
+                                            <option value="256">256</option>
+                                            <option value="512">512</option>
+                                            <option value="768">768</option>
+                                            <option value="1024">1024</option>
+                                            <option value="1536">1536</option>
+                                            <option value="3072">3072</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-text small text-secondary mt-2" data-i18n="embedding_hint"><?= $esc($i18n['embedding_hint']) ?></div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="ocr"><?= $esc($i18n['ocr']) ?></div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="ec-label" for="ragOcrProvider" data-i18n="ocr_provider"><?= $esc($i18n['ocr_provider']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="ragOcrProvider"></select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="ec-label" for="ragOcrModel" data-i18n="ocr_model"><?= $esc($i18n['ocr_model']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" id="ragOcrModel" dir="ltr" placeholder="gemini-2.5-flash">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="ec-label" for="ragOcrPurpose" data-i18n="ocr_purpose"><?= $esc($i18n['ocr_purpose']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="ragOcrPurpose">
+                                            <option value="text_recognition" data-i18n="ocr_text"><?= $esc($i18n['ocr_text']) ?></option>
+                                            <option value="rich_layout_recognition" data-i18n="ocr_rich"><?= $esc($i18n['ocr_rich']) ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="ec-label">&nbsp;</label>
+                                        <div class="small text-secondary" id="ragOcrStrategy"></div>
+                                    </div>
+                                </div>
+                                <div class="form-text small text-secondary" data-i18n="ocr_hint"><?= $esc($i18n['ocr_hint']) ?></div>
+                            </div>
+
+                            <div class="ec-provider-card">
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <span class="ec-setting-name" data-i18n="rag_enabled"><?= $esc($i18n['rag_enabled']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="ragEnabledInput">
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <div class="pe-3">
+                                        <div class="ec-setting-name" data-i18n="rag_strict"><?= $esc($i18n['rag_strict']) ?></div>
+                                        <div class="ec-setting-desc" data-i18n="rag_strict_hint"><?= $esc($i18n['rag_strict_hint']) ?></div>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="ragStrictInput">
+                                    </div>
+                                </div>
+                                <details class="ec-advanced">
+                                    <summary data-i18n="advanced"><?= $esc($i18n['advanced']) ?></summary>
+                                    <div class="row g-2 mt-2">
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragTopK" data-i18n="rag_top_k"><?= $esc($i18n['rag_top_k']) ?></label>
+                                            <input type="number" min="1" max="20" class="form-control form-control-sm ec-input" id="ragTopK">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragMaxContext" data-i18n="rag_max_context"><?= $esc($i18n['rag_max_context']) ?></label>
+                                            <input type="number" min="500" max="20000" step="100" class="form-control form-control-sm ec-input" id="ragMaxContext">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="ec-label" for="ragMaxPages" data-i18n="rag_max_pages"><?= $esc($i18n['rag_max_pages']) ?></label>
+                                            <input type="number" min="1" max="1000" class="form-control form-control-sm ec-input" id="ragMaxPages">
+                                        </div>
+                                    </div>
+                                </details>
+                                <div class="d-flex justify-content-end mt-3">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="ragSaveSettingsBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4) Access & security -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="access">
+                            <div class="ec-section-header">
+                                <div class="ec-section-title" data-i18n="access_section"><?= $esc($i18n['access_section']) ?></div>
+                                <div class="ec-section-desc" data-i18n="section_access_desc"><?= $esc($i18n['section_access_desc']) ?></div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+                                    <div class="ec-card-title mb-0" data-i18n="users_and_roles"><?= $esc($i18n['users_and_roles']) ?></div>
+                                    <input type="search" id="adminUserSearchInput" class="form-control form-control-sm ec-input" style="max-width:240px" placeholder="<?= $esc($i18n['search']) ?>">
+                                </div>
+                                <div id="adminUsersList" class="ec-admin-list"></div>
+                                <div class="d-flex align-items-center justify-content-between mt-2">
+                                    <div class="small text-secondary" id="adminUsersMeta"></div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersPrev" aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
+                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersNext" aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ec-provider-card">
+                                <div class="ec-card-title" data-i18n="guardrails"><?= $esc($i18n['guardrails']) ?></div>
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminGlobalSystemPrompt" data-i18n="global_system_prompt"><?= $esc($i18n['global_system_prompt']) ?></label>
+                                    <textarea rows="3" class="form-control form-control-sm ec-input" id="adminGlobalSystemPrompt" maxlength="8000" placeholder="..."></textarea>
+                                    <div class="ec-setting-desc mt-1" data-i18n="global_system_prompt_hint"><?= $esc($i18n['global_system_prompt_hint']) ?></div>
+                                </div>
+
+                                <details class="ec-advanced">
+                                    <summary data-i18n="external_api"><?= $esc($i18n['external_api']) ?></summary>
+                                    <div class="mt-2">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="ec-setting-name" data-i18n="external_api"><?= $esc($i18n['external_api']) ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="adminExternalApiEnabled">
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <label class="ec-label" data-i18n="external_api_endpoint"><?= $esc($i18n['external_api_endpoint']) ?></label>
+                                            <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminExternalApiEndpoint" readonly>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <label class="ec-label" data-i18n="external_api_key"><?= $esc($i18n['external_api_key']) ?></label>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="ec-role-pill" id="adminApiKeyPrefix">—</span>
+                                                <button type="button" class="btn btn-sm ec-btn-outline" id="adminGenerateApiKeyBtn" data-i18n="generate_api_key">
+                                                    <?= $esc($i18n['generate_api_key']) ?>
+                                                </button>
+                                            </div>
+                                            <div class="mt-2 d-none" id="adminNewApiKeyBox">
+                                                <div class="ec-setting-desc mb-1" data-i18n="api_key_copy_once"><?= $esc($i18n['api_key_copy_once']) ?></div>
+                                                <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="adminNewApiKeyValue" readonly>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
+
+                                <div class="mt-3 d-flex justify-content-end">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="savePlatformBtn" data-i18n="save">
+                                        <?= $esc($i18n['save']) ?>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 5) System management -->
+                        <div class="ec-settings-pane d-none" data-settings-pane="system">
+                            <div class="ec-section-header">
+                                <div class="ec-section-title" data-i18n="system_section"><?= $esc($i18n['system_section']) ?></div>
+                                <div class="ec-section-desc" data-i18n="section_system_desc"><?= $esc($i18n['section_system_desc']) ?></div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="statistics"><?= $esc($i18n['statistics']) ?></div>
+                                <div id="statsContainer" class="ec-admin-list">
+                                    <div class="text-secondary small">...</div>
+                                </div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="maintenance_and_access"><?= $esc($i18n['maintenance_and_access']) ?></div>
+
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="ec-setting-name" data-i18n="maintenance_mode"><?= $esc($i18n['maintenance_mode']) ?></span>
                                     <div class="form-check form-switch m-0">
@@ -444,26 +476,26 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                 </div>
 
                                 <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <span class="ec-setting-name" data-i18n="show_token_counter"><?= $esc($i18n['show_token_counter']) ?></span>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="adminShowTokenCounter">
-                                        </div>
+                                    <span class="ec-setting-name" data-i18n="show_token_counter"><?= $esc($i18n['show_token_counter']) ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminShowTokenCounter">
                                     </div>
+                                </div>
 
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <span class="ec-setting-name">Allow Public Registration</span>
-                                        <div class="form-check form-switch m-0">
-                                            <input class="form-check-input" type="checkbox" id="adminAllowRegistration">
-                                        </div>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <span class="ec-setting-name" data-i18n="allow_registration"><?= $esc($i18n['allow_registration'] ?? 'Allow Public Registration') ?></span>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="adminAllowRegistration">
                                     </div>
+                                </div>
 
-                                    <div class="mb-3">
-                                        <label class="ec-label" for="adminDailyTokenLimit">Daily Token Limit per User (0 = unlimited)</label>
-                                        <input type="number" min="0" class="form-control form-control-sm ec-input" id="adminDailyTokenLimit" value="0">
-                                    </div>
+                                <div class="mb-3">
+                                    <label class="ec-label" for="adminDailyTokenLimit" data-i18n="daily_token_limit"><?= $esc($i18n['daily_token_limit'] ?? 'Daily Token Limit per User (0 = unlimited)') ?></label>
+                                    <input type="number" min="0" class="form-control form-control-sm ec-input" id="adminDailyTokenLimit" value="0">
+                                </div>
 
                                 <div class="d-flex justify-content-end">
-                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveAppearanceBrandingBtn" data-i18n="save">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveSystemSettingsBtn" data-i18n="save">
                                         <?= $esc($i18n['save']) ?>
                                     </button>
                                 </div>
@@ -471,7 +503,7 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
 
                             <div class="ec-provider-card">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <div class="fw-semibold small" data-i18n="notifications"><?= $esc($i18n['notifications']) ?></div>
+                                    <div class="ec-card-title mb-0" data-i18n="notifications"><?= $esc($i18n['notifications']) ?></div>
                                     <button type="button" class="btn btn-sm ec-btn-outline" id="adminAnnouncementResetBtn">
                                         <i class="bi bi-plus-lg"></i>
                                         <span data-i18n="new_announcement"><?= $esc($i18n['new_announcement']) ?></span>
@@ -540,28 +572,8 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     <button type="button" class="btn btn-sm ec-btn-accent" id="adminSaveAnnouncementBtn" data-i18n="create_announcement"><?= $esc($i18n['create_announcement']) ?></button>
                                 </div>
                             </div>
-                            </div>
                         </div>
-
-                        <!-- Users (Admin only) -->
-                        <div class="ec-settings-pane d-none" data-settings-pane="users">
-                            <div class="ec-provider-card">
-                                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
-                                    <div class="fw-semibold small" data-i18n="users"><?= $esc($i18n['users']) ?></div>
-                                    <input type="search" id="adminUserSearchInput" class="form-control form-control-sm ec-input" style="max-width:240px" placeholder="<?= $esc($i18n['search']) ?>">
-                                </div>
-                                <div id="adminUsersList" class="ec-admin-list"></div>
-                                <div class="d-flex align-items-center justify-content-between mt-2">
-                                    <div class="small text-secondary" id="adminUsersMeta"></div>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersPrev" aria-label="<?= $esc($i18n['previous']) ?>"><i class="bi bi-chevron-left"></i></button>
-                                        <button type="button" class="btn btn-sm ec-btn-outline" id="adminUsersNext" aria-label="<?= $esc($i18n['next']) ?>"><i class="bi bi-chevron-right"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-<?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

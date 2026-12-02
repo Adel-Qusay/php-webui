@@ -1452,7 +1452,7 @@ body {
 }
 
 .ec-settings-nav {
-    width: 215px;
+    width: 235px;
     flex-shrink: 0;
     background-color: var(--ec-bg-secondary);
     border-inline-end: 1px solid var(--ec-border);
@@ -1486,9 +1486,13 @@ body {
     border-radius: 9px;
     background: transparent;
     color: var(--ec-text-secondary);
-    font-size: 0.88rem;
+    font-size: 0.85rem;
+    line-height: 1.25;
     cursor: pointer;
     text-align: start;
+}
+.ec-settings-tab i {
+    flex-shrink: 0;
 }
 .ec-settings-tab:hover {
     background-color: rgba(128, 128, 128, 0.12);
@@ -1581,6 +1585,58 @@ body {
     border-radius: 12px;
     background-color: var(--ec-bg-main);
     padding: 12px 14px;
+}
+
+.ec-section-header {
+    margin-bottom: 14px;
+}
+.ec-section-title {
+    font-size: 0.98rem;
+    font-weight: 600;
+}
+.ec-section-desc {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: var(--ec-text-muted);
+    max-width: 62ch;
+}
+.ec-card-title {
+    font-size: 0.86rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+.ec-advanced {
+    border-top: 1px solid var(--ec-border);
+    margin-top: 12px;
+    padding-top: 10px;
+}
+.ec-advanced > summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ec-text-secondary);
+    list-style: none;
+}
+.ec-advanced > summary::-webkit-details-marker {
+    display: none;
+}
+.ec-advanced > summary::before {
+    content: "▸";
+    display: inline-block;
+    margin-inline-end: 6px;
+    transition: transform 0.15s ease;
+}
+.ec-advanced[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.form-check-input:checked {
+    background-color: var(--ec-accent);
+    border-color: var(--ec-accent);
+}
+.form-check-input:focus {
+    border-color: var(--ec-accent);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--ec-accent) 22%, transparent);
 }
 
 /* Inputs & Buttons */

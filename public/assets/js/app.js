@@ -134,6 +134,9 @@
         adminMaintenanceMode: document.getElementById('adminMaintenanceMode'),
         adminMaintenanceMessage: document.getElementById('adminMaintenanceMessage'),
         saveAppearanceBrandingBtn: document.getElementById('saveAppearanceBrandingBtn'),
+        saveBrandingBtn: document.getElementById('saveBrandingBtn'),
+        saveSystemSettingsBtn: document.getElementById('saveSystemSettingsBtn'),
+        userStatsContainer: document.getElementById('userStatsContainer'),
         adminGlobalSystemPrompt: document.getElementById('adminGlobalSystemPrompt'),
         adminFooterText: document.getElementById('adminFooterText'),
         adminShowTokenCounter: document.getElementById('adminShowTokenCounter'),
@@ -2286,34 +2289,132 @@
     // =========================================================================
     // Settings Modal & Admin Providers/Modes
     // =========================================================================
+    const SETTINGS_SECTION_ALIASES = {
+        appearance: 'appearance',
+        interface: 'appearance',
+        account: 'account',
+        ai: 'ai',
+        providers: 'ai',
+        modes: 'ai',
+        embeddings_ocr: 'ai',
+        access: 'access',
+        users: 'access',
+        api: 'access',
+        system: 'system',
+        platform: 'system',
+        statistics: 'system',
+    };
+
+    function normalizeSettingsSection(tabKey) {
+        return SETTINGS_SECTION_ALIASES[tabKey] || 'appearance';
+    }
+
     function switchSettingsTab(tabKey) {
+        const section = normalizeSettingsSection(tabKey);
         el.settingsTabs?.querySelectorAll('.ec-settings-tab').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.dataset.settingsTab === tabKey);
+            btn.classList.toggle('is-active', btn.dataset.settingsTab === section);
         });
         document.querySelectorAll('.ec-settings-pane').forEach((pane) => {
-            pane.classList.toggle('d-none', pane.dataset.settingsPane !== tabKey);
+            pane.classList.toggle('d-none', pane.dataset.settingsPane !== section);
         });
         if (el.settingsPaneTitle) {
-            const titleKey = tabKey === 'api' ? 'api_and_rules' : tabKey;
-            el.settingsPaneTitle.textContent = t(titleKey, tabKey);
+            const titleKey = `${section}_section`;
+            el.settingsPaneTitle.textContent = t(titleKey, section);
+            el.settingsPaneTitle.setAttribute('data-i18n', titleKey);
         }
-        if (tabKey === 'statistics') {
-            loadStats();
+
+        const isAdmin = state.user?.role === 'admin';
+
+        if (section === 'account') {
+            loadUserStats();
         }
-        if (tabKey === 'embeddings_ocr' && state.user?.role === 'admin') {
+        if (section === 'appearance' && isAdmin) {
+            loadAdminConfig();
+        }
+        if (section === 'ai' && isAdmin) {
             loadKnowledgeSettings();
+            if (!state.adminConfigLoaded) loadAdminConfig();
         }
-        if (tabKey === 'interface' && state.user?.role === 'admin') {
-            loadAdminConfig();
-        }
-        if (tabKey === 'users' && state.user?.role === 'admin') {
+        if (section === 'access' && isAdmin) {
             loadAdminUsers(true);
+            if (!state.adminConfigLoaded) loadAdminConfig();
         }
-        if ((tabKey === 'appearance' || tabKey === 'providers' || tabKey === 'modes' || tabKey === 'platform' || tabKey === 'api') && state.user?.role === 'admin' && !state.adminConfigLoaded) {
-            loadAdminConfig();
-        }
-        if (tabKey === 'platform' && state.user?.role === 'admin') {
+        if (section === 'system' && isAdmin) {
+            loadStats();
             loadAdminAnnouncements();
+            if (!state.adminConfigLoaded) loadAdminConfig();
+        }
+    }
+
+    function statCardHtml(label, val) {
+        return `
+            <div class="col-6 col-md-4">
+                <div class="ec-provider-card h-100">
+                    <div class="ec-setting-desc">${R.escapeHtml(label)}</div>
+                    <div class="fs-5 fw-semibold mt-1">${R.escapeHtml(String(val))}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function statsFmtBytes(bytes) {
+        const n = Number(bytes || 0);
+        if (n >= 1073741824) return `${(n / 1073741824).toFixed(1)} GB`;
+        if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+        if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+        return `${n} B`;
+    }
+
+    function userStatsHtml(u) {
+        const kb = Math.round(Number(u.files_bytes || 0) / 1024);
+        let html = `
+            <div class="row g-2 mb-3">
+                ${statCardHtml(t('stat_conversations', 'Conversations'), u.conversations || 0)}
+                ${statCardHtml(t('stat_messages', 'Messages'), u.messages || 0)}
+                ${statCardHtml(t('stat_tokens', 'Total Tokens'), u.total_tokens || 0)}
+                ${statCardHtml(t('stat_avg_speed', 'Avg Speed'), `${u.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
+                ${statCardHtml(t('stat_files', 'Uploaded Files'), `${u.files_count || 0} (${kb} KB)`)}
+            </div>
+        `;
+
+        if (Array.isArray(u.models) && u.models.length > 0) {
+            html += `<div class="ec-provider-card mb-3"><div class="fw-semibold small mb-2">${R.escapeHtml(t('stat_models_usage', 'Top Models'))}</div>`;
+            u.models.forEach((m) => {
+                html += `<div class="d-flex justify-content-between small py-1 border-bottom border-secondary-subtle">
+                    <span>${R.escapeHtml(m.model_name)}</span>
+                    <span class="text-secondary">${Number(m.cnt)} · ${Number(m.tokens)} ${R.escapeHtml(t('tokens_label', 'tokens'))}</span>
+                </div>`;
+            });
+            html += `</div>`;
+        }
+
+        const uRag = u.rag || {};
+        html += `
+            <div class="fw-semibold small mb-1 mt-3">${R.escapeHtml(t('rag_stats', 'Knowledge & RAG'))}</div>
+            <div class="row g-2 mb-3">
+                ${statCardHtml(t('rag_bases', 'Knowledge bases'), uRag.bases || 0)}
+                ${statCardHtml(t('rag_documents', 'Documents'), uRag.documents || 0)}
+                ${statCardHtml(t('rag_pages', 'Indexed pages'), uRag.pages || 0)}
+                ${statCardHtml(t('rag_chunks', 'Chunks'), uRag.chunks || 0)}
+                ${statCardHtml(t('rag_answers', 'Grounded answers'), uRag.answers || 0)}
+                ${statCardHtml(t('rag_citations', 'Citations'), uRag.citations || 0)}
+                ${statCardHtml(t('rag_coverage', 'Embedding coverage'), `${uRag.embedding_coverage || 0}%`)}
+                ${statCardHtml(t('rag_storage', 'Knowledge storage'), statsFmtBytes(uRag.storage_bytes || 0))}
+                ${statCardHtml(t('rag_strict', 'Strict mode'), uRag.strict ? t('enabled', 'Enabled') : t('disabled', 'Disabled'))}
+            </div>
+        `;
+
+        return html;
+    }
+
+    async function loadUserStats() {
+        if (!el.userStatsContainer) return;
+        el.userStatsContainer.innerHTML = '<div class="text-secondary small">...</div>';
+        try {
+            const data = await apiFetch('/api/stats');
+            el.userStatsContainer.innerHTML = userStatsHtml(data.user_stats || {});
+        } catch (err) {
+            el.userStatsContainer.innerHTML = `<div class="text-danger small">${R.escapeHtml(err.message)}</div>`;
         }
     }
 
@@ -2325,85 +2426,32 @@
             const u = data.user_stats || {};
             const p = data.platform_stats || null;
 
-            const statCard = (label, val) => `
-                <div class="col-6 col-md-4">
-                    <div class="ec-provider-card h-100">
-                        <div class="ec-setting-desc">${R.escapeHtml(label)}</div>
-                        <div class="fs-5 fw-semibold mt-1">${R.escapeHtml(String(val))}</div>
-                    </div>
-                </div>
-            `;
-
-            const kb = Math.round(Number(u.files_bytes || 0) / 1024);
-            const fmtBytes = (bytes) => {
-                const n = Number(bytes || 0);
-                if (n >= 1073741824) return `${(n / 1073741824).toFixed(1)} GB`;
-                if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
-                if (n >= 1024) return `${Math.round(n / 1024)} KB`;
-                return `${n} B`;
-            };
-            let html = `
-                <div class="fw-semibold small mb-1">${R.escapeHtml(t('your_activity', 'Your Activity'))}</div>
-                <div class="row g-2 mb-3">
-                    ${statCard(t('stat_conversations', 'Conversations'), u.conversations || 0)}
-                    ${statCard(t('stat_messages', 'Messages'), u.messages || 0)}
-                    ${statCard(t('stat_tokens', 'Total Tokens'), u.total_tokens || 0)}
-                    ${statCard(t('stat_avg_speed', 'Avg Speed'), `${u.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
-                    ${statCard(t('stat_files', 'Uploaded Files'), `${u.files_count || 0} (${kb} KB)`)}
-                </div>
-            `;
-
-            if (Array.isArray(u.models) && u.models.length > 0) {
-                html += `<div class="ec-provider-card mb-3"><div class="fw-semibold small mb-2">${R.escapeHtml(t('stat_models_usage', 'Top Models'))}</div>`;
-                u.models.forEach((m) => {
-                    html += `<div class="d-flex justify-content-between small py-1 border-bottom border-secondary-subtle">
-                        <span>${R.escapeHtml(m.model_name)}</span>
-                        <span class="text-secondary">${Number(m.cnt)} · ${Number(m.tokens)} ${R.escapeHtml(t('tokens_label', 'tokens'))}</span>
-                    </div>`;
-                });
-                html += `</div>`;
-            }
-
-            const uRag = u.rag || {};
-            html += `
-                <div class="fw-semibold small mb-1 mt-3">${R.escapeHtml(t('rag_stats', 'Knowledge & RAG'))}</div>
-                <div class="row g-2 mb-3">
-                    ${statCard(t('rag_bases', 'Knowledge bases'), uRag.bases || 0)}
-                    ${statCard(t('rag_documents', 'Documents'), uRag.documents || 0)}
-                    ${statCard(t('rag_pages', 'Indexed pages'), uRag.pages || 0)}
-                    ${statCard(t('rag_chunks', 'Chunks'), uRag.chunks || 0)}
-                    ${statCard(t('rag_answers', 'Grounded answers'), uRag.answers || 0)}
-                    ${statCard(t('rag_citations', 'Citations'), uRag.citations || 0)}
-                    ${statCard(t('rag_coverage', 'Embedding coverage'), `${uRag.embedding_coverage || 0}%`)}
-                    ${statCard(t('rag_storage', 'Knowledge storage'), fmtBytes(uRag.storage_bytes || 0))}
-                    ${statCard(t('rag_strict', 'Strict mode'), uRag.strict ? t('enabled', 'Enabled') : t('disabled', 'Disabled'))}
-                </div>
-            `;
+            let html = userStatsHtml(u);
 
             if (p) {
                 const pRag = p.rag || {};
                 html += `
                     <div class="fw-semibold small mb-1">${R.escapeHtml(t('platform_stats', 'Platform Overview'))}</div>
                     <div class="row g-2">
-                        ${statCard(t('stat_users', 'Users'), p.users || 0)}
-                        ${statCard(t('stat_conversations', 'Conversations'), p.conversations || 0)}
-                        ${statCard(t('stat_messages', 'Messages'), p.messages || 0)}
-                        ${statCard(t('stat_tokens', 'Total Tokens'), p.total_tokens || 0)}
-                        ${statCard(t('stat_avg_speed', 'Avg Speed'), `${p.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
+                        ${statCardHtml(t('stat_users', 'Users'), p.users || 0)}
+                        ${statCardHtml(t('stat_conversations', 'Conversations'), p.conversations || 0)}
+                        ${statCardHtml(t('stat_messages', 'Messages'), p.messages || 0)}
+                        ${statCardHtml(t('stat_tokens', 'Total Tokens'), p.total_tokens || 0)}
+                        ${statCardHtml(t('stat_avg_speed', 'Avg Speed'), `${p.avg_tokens_per_sec || 0} ${t('tokens_per_sec', 'tok/s')}`)}
                     </div>
 
                     <div class="fw-semibold small mb-1 mt-3">${R.escapeHtml(t('rag_stats', 'Knowledge & RAG'))}</div>
                     <div class="row g-2 mb-3">
-                        ${statCard(t('rag_bases', 'Knowledge bases'), `${pRag.bases || 0} (${pRag.shared_bases || 0} ${t('shared', 'shared')})`)}
-                        ${statCard(t('rag_documents', 'Documents'), pRag.documents || 0)}
-                        ${statCard(t('rag_pages', 'Indexed pages'), pRag.pages || 0)}
-                        ${statCard(t('rag_chunks', 'Chunks'), pRag.chunks || 0)}
-                        ${statCard(t('rag_ocr_documents', 'OCR documents'), pRag.ocr_documents || 0)}
-                        ${statCard(t('rag_answers', 'Grounded answers'), pRag.answers || 0)}
-                        ${statCard(t('rag_citations', 'Citations'), pRag.citations || 0)}
-                        ${statCard(t('rag_coverage', 'Embedding coverage'), `${pRag.embedding_coverage || 0}%`)}
-                        ${statCard(t('rag_storage', 'Knowledge storage'), fmtBytes(pRag.storage_bytes || 0))}
-                        ${statCard(t('rag_failed', 'Failed documents'), pRag.failed || 0)}
+                        ${statCardHtml(t('rag_bases', 'Knowledge bases'), `${pRag.bases || 0} (${pRag.shared_bases || 0} ${t('shared', 'shared')})`)}
+                        ${statCardHtml(t('rag_documents', 'Documents'), pRag.documents || 0)}
+                        ${statCardHtml(t('rag_pages', 'Indexed pages'), pRag.pages || 0)}
+                        ${statCardHtml(t('rag_chunks', 'Chunks'), pRag.chunks || 0)}
+                        ${statCardHtml(t('rag_ocr_documents', 'OCR documents'), pRag.ocr_documents || 0)}
+                        ${statCardHtml(t('rag_answers', 'Grounded answers'), pRag.answers || 0)}
+                        ${statCardHtml(t('rag_citations', 'Citations'), pRag.citations || 0)}
+                        ${statCardHtml(t('rag_coverage', 'Embedding coverage'), `${pRag.embedding_coverage || 0}%`)}
+                        ${statCardHtml(t('rag_storage', 'Knowledge storage'), statsFmtBytes(pRag.storage_bytes || 0))}
+                        ${statCardHtml(t('rag_failed', 'Failed documents'), pRag.failed || 0)}
                     </div>
                 `;
 
@@ -3397,11 +3445,27 @@
             }
         });
 
-        el.saveAppearanceBrandingBtn?.addEventListener('click', async () => {
+        const saveBranding = async () => {
+            try {
+                const data = await apiFetch('/api/admin/platform', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        site_name: (el.adminSiteName?.value || 'PHP WebUI').trim(),
+                        footer_text: (el.adminFooterText?.value || '').trim(),
+                    }),
+                });
+                applyBranding(data.branding);
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        };
+        el.saveBrandingBtn?.addEventListener('click', saveBranding);
+        el.saveAppearanceBrandingBtn?.addEventListener('click', saveBranding);
+
+        el.saveSystemSettingsBtn?.addEventListener('click', async () => {
             try {
                 const payload = {
-                    site_name: (el.adminSiteName?.value || 'PHP WebUI').trim(),
-                    footer_text: (el.adminFooterText?.value || '').trim(),
                     maintenance_mode: Boolean(el.adminMaintenanceMode?.checked),
                     maintenance_message: (el.adminMaintenanceMessage?.value || '').trim(),
                     guest_chat_enabled: Boolean(el.adminGuestEnabled?.checked),
