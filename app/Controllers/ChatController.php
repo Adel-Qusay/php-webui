@@ -56,7 +56,8 @@ final class ChatController
         $appName = (string) ($branding['site_name'] ?? $this->config['app_name']);
 
         if (!$user) {
-            $lang = I18n::normalizeLang($_SESSION['guest_lang'] ?? 'en');
+            $defaults = $this->settingsModel->defaults();
+            $lang = I18n::normalizeLang($_SESSION['guest_lang'] ?? $defaults['language']);
             $dir = I18n::dir($lang);
             $i18n = I18n::all($lang);
             $ui = $this->interfaceSettings($lang);
@@ -65,6 +66,12 @@ final class ChatController
             $suggestions = $ui['suggestions'];
             $themeAccent = $ui['accent'];
             $themeAccentHover = $ui['accent_hover'];
+            $defaultFont = array_key_exists((string) $defaults['font'], $this->config['fonts'])
+                ? (string) $defaults['font']
+                : 'Inter';
+            $themeDefault = $defaults['theme'];
+            $font = $defaultFont;
+            $fontCss = $this->config['fonts'][$font];
             $needsSetup = $this->userModel->countUsers() === 0;
             $allowRegistration = !empty($this->config['allow_registration']);
             $guestEnabled = !$needsSetup && empty($branding['maintenance_mode']) && $this->guestEnabled();
@@ -89,13 +96,13 @@ final class ChatController
             $guestMode = $this->guestModeKey();
             $settings = [
                 'user_id' => 0,
-                'theme' => 'dark',
+                'theme' => $defaults['theme'],
                 'language' => $lang,
-                'font' => 'Inter',
+                'font' => $defaultFont,
                 'sidebar_open' => 0,
                 'active_mode' => $guestMode,
             ];
-            $font = 'Inter';
+            $font = $defaultFont;
             $fontCss = $this->config['fonts'][$font];
             $user = [
                 'id' => 0,

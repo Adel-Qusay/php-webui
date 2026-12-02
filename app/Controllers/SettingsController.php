@@ -100,6 +100,11 @@ final class SettingsController
             'theme_preset' => (string) ($allApp['theme_preset'] ?? 'default'),
             'theme_accent' => (string) ($allApp['theme_accent'] ?? '#2684FF'),
             'theme_accent_hover' => (string) ($allApp['theme_accent_hover'] ?? '#1A73E8'),
+            'default_theme' => in_array(($allApp['default_theme'] ?? ''), ['dark', 'light', 'system'], true)
+                ? (string) $allApp['default_theme']
+                : 'dark',
+            'default_language' => I18n::normalizeLang((string) ($allApp['default_language'] ?? 'en')),
+            'default_font' => (string) ($allApp['default_font'] ?? 'Inter'),
         ];
 
         Response::json([
@@ -129,6 +134,17 @@ final class SettingsController
             }
             if (array_key_exists('footer_text', $body)) {
                 $updates['footer_text'] = InputValidator::cleanString($body['footer_text'] ?? '', 300, true, 'footer text');
+            }
+            if (array_key_exists('default_theme', $body)) {
+                $theme = (string) $body['default_theme'];
+                $updates['default_theme'] = in_array($theme, ['dark', 'light', 'system'], true) ? $theme : 'dark';
+            }
+            if (array_key_exists('default_language', $body)) {
+                $updates['default_language'] = I18n::normalizeLang((string) ($body['default_language'] ?? 'en'));
+            }
+            if (array_key_exists('default_font', $body)) {
+                $font = (string) ($body['default_font'] ?? '');
+                $updates['default_font'] = array_key_exists($font, $this->config['fonts']) ? $font : 'Inter';
             }
             if (array_key_exists('maintenance_message', $body)) {
                 $updates['maintenance_message'] = InputValidator::cleanString($body['maintenance_message'] ?? '', 300, true, 'maintenance message');

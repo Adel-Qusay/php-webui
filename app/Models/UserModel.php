@@ -77,11 +77,12 @@ final class UserModel
                 'INSERT INTO user_settings (user_id, theme, language, font, sidebar_open, active_mode)
                  VALUES (:uid, :theme, :lang, :font, 1, :mode)'
             );
+            $appearance = SettingsModel::defaultsFor($this->pdo);
             $settingsStmt->execute([
                 ':uid' => $userId,
-                ':theme' => 'dark',
-                ':lang' => 'en',
-                ':font' => 'Inter',
+                ':theme' => $appearance['theme'],
+                ':lang' => $appearance['language'],
+                ':font' => $appearance['font'],
                 ':mode' => 'fast',
             ]);
 

@@ -92,6 +92,42 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
 
                         <?php if ($isAdmin): ?>
                             <div class="ec-provider-card mb-3">
+                                <div class="ec-card-title" data-i18n="appearance_defaults"><?= $esc($i18n['appearance_defaults']) ?></div>
+                                <div class="ec-setting-desc mb-3" data-i18n="appearance_defaults_hint"><?= $esc($i18n['appearance_defaults_hint']) ?></div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminDefaultTheme" data-i18n="theme"><?= $esc($i18n['theme']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminDefaultTheme">
+                                            <option value="dark" data-i18n="theme_dark"><?= $esc($i18n['theme_dark']) ?></option>
+                                            <option value="light" data-i18n="theme_light"><?= $esc($i18n['theme_light']) ?></option>
+                                            <option value="system" data-i18n="theme_system"><?= $esc($i18n['theme_system']) ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminDefaultLanguage" data-i18n="language"><?= $esc($i18n['language']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminDefaultLanguage">
+                                            <option value="en">English (LTR)</option>
+                                            <option value="ar">العربية (RTL)</option>
+                                            <option value="fr">Français (LTR)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="adminDefaultFont" data-i18n="font_family"><?= $esc($i18n['font_family']) ?></label>
+                                        <select class="form-select form-select-sm ec-input" id="adminDefaultFont">
+                                            <?php foreach ($fontsList as $fName): ?>
+                                                <option value="<?= $esc($fName) ?>"><?= $esc($fName) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end mt-3">
+                                    <button type="button" class="btn btn-sm ec-btn-accent" id="saveDefaultsBtn" data-i18n="save">
+                                        <?= $esc($i18n['save']) ?>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="ec-provider-card mb-3">
                                 <div class="ec-card-title" data-i18n="branding"><?= $esc($i18n['branding']) ?></div>
                                 <div class="mb-3">
                                     <label class="ec-label" for="adminSiteName" data-i18n="site_name"><?= $esc($i18n['site_name']) ?></label>

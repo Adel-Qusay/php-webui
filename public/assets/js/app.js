@@ -123,6 +123,10 @@
         appFooter: document.getElementById('appFooter'),
         statsContainer: document.getElementById('statsContainer'),
         adminSiteName: document.getElementById('adminSiteName'),
+        adminDefaultTheme: document.getElementById('adminDefaultTheme'),
+        adminDefaultLanguage: document.getElementById('adminDefaultLanguage'),
+        adminDefaultFont: document.getElementById('adminDefaultFont'),
+        saveDefaultsBtn: document.getElementById('saveDefaultsBtn'),
         adminLogoPreview: document.getElementById('adminLogoPreview'),
         adminLogoInput: document.getElementById('adminLogoInput'),
         adminUploadLogoBtn: document.getElementById('adminUploadLogoBtn'),
@@ -2760,6 +2764,9 @@
         if (el.adminSiteName) el.adminSiteName.value = p.site_name || 'PHP WebUI';
         if (el.adminGlobalSystemPrompt) el.adminGlobalSystemPrompt.value = p.global_system_prompt || '';
         if (el.adminFooterText) el.adminFooterText.value = p.footer_text || '';
+        if (el.adminDefaultTheme) el.adminDefaultTheme.value = p.default_theme || 'dark';
+        if (el.adminDefaultLanguage) el.adminDefaultLanguage.value = p.default_language || 'en';
+        if (el.adminDefaultFont) el.adminDefaultFont.value = p.default_font || 'Inter';
         if (el.adminMaintenanceMode) el.adminMaintenanceMode.checked = Boolean(p.maintenance_mode);
         if (el.adminMaintenanceMessage) el.adminMaintenanceMessage.value = p.maintenance_message || '';
         if (el.adminShowTokenCounter) el.adminShowTokenCounter.checked = Boolean(p.show_token_counter);
@@ -3567,6 +3574,24 @@
         };
         el.saveBrandingBtn?.addEventListener('click', saveBranding);
         el.saveAppearanceBrandingBtn?.addEventListener('click', saveBranding);
+
+        el.saveDefaultsBtn?.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    default_theme: el.adminDefaultTheme?.value || 'dark',
+                    default_language: el.adminDefaultLanguage?.value || 'en',
+                    default_font: el.adminDefaultFont?.value || 'Inter',
+                };
+                await apiFetch('/api/admin/platform', {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                });
+                Object.assign(state.adminPlatform || (state.adminPlatform = {}), payload);
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        });
 
         el.saveSystemSettingsBtn?.addEventListener('click', async () => {
             try {

@@ -17,7 +17,7 @@ $faviconUrl = !empty($branding['has_favicon'])
 $footerText = (string) ($branding['footer_text'] ?? '');
 ?>
 <!DOCTYPE html>
-<html lang="<?= $esc($lang) ?>" dir="<?= $esc($dir) ?>" data-theme="dark">
+<html lang="<?= $esc($lang) ?>" dir="<?= $esc($dir) ?>" data-theme="<?= $esc($themeDefault ?? 'dark') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,12 +28,12 @@ $footerText = (string) ($branding['footer_text'] ?? '');
     <?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= $esc($bootstrapCss) ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/alertifyjs@1.14.0/build/css/alertify.min.css">
     <link rel="stylesheet" href="<?= $esc($basePath) ?>/assets/css/app.css">
-    <style id="ecThemeColors">:root{--ec-accent:<?= $esc($themeAccent) ?>;--ec-accent-hover:<?= $esc($themeAccentHover) ?>;}</style>
+    <style id="ecThemeColors">:root{--ec-accent:<?= $esc($themeAccent) ?>;--ec-accent-hover:<?= $esc($themeAccentHover) ?>;--ec-font-family:'<?= $esc($font ?? 'Inter') ?>', sans-serif;}</style>
 </head>
 <body class="ec-auth-body">
     <div class="ec-auth-topbar">
