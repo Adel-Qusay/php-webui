@@ -52,7 +52,7 @@
         welcomeCustom: Boolean(boot.welcomeCustom),
         welcomeTitle: boot.welcomeTitle || '',
         welcomeAnimation: Boolean(boot.welcomeAnimation),
-        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [], docQuery: '', docPage: 0, docs: { items: [], total: 0, offset: 0, limit: 20 }, preview: { docId: 0, offset: 0, limit: 10, q: '', total: 0, title: '' } },
+        knowledge: { bases: [], activeId: null, loaded: false, embeddingReady: false, ocrReady: false, ragProviders: [], docQuery: '', docPage: 0, renaming: false, docs: { items: [], total: 0, offset: 0, limit: 20 }, preview: { docId: 0, offset: 0, limit: 10, q: '', total: 0, title: '' } },
         selectedKbIds: [],
         adminUsers: { offset: 0, limit: 25, q: '', total: 0 },
         library: { offset: 0, limit: 25, q: '', total: 0 },
@@ -189,6 +189,9 @@
         kbFileInput: document.getElementById('kbFileInput'),
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
         kbRenameBtn: document.getElementById('kbRenameBtn'),
+        kbRenameInput: document.getElementById('kbRenameInput'),
+        kbRenameSaveBtn: document.getElementById('kbRenameSaveBtn'),
+        kbRenameCancelBtn: document.getElementById('kbRenameCancelBtn'),
         kbProcessQueueBtn: document.getElementById('kbProcessQueueBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
         kbDocSearch: document.getElementById('kbDocSearch'),
@@ -1419,6 +1422,7 @@
     // =========================================================================
     function openKnowledge() {
         if (!knowledgeModal) return;
+        state.knowledge.renaming = false;
         knowledgeModal.show();
         loadKnowledge();
     }
@@ -1476,6 +1480,7 @@
                 state.knowledge.activeId = Number(base.id);
                 state.knowledge.docPage = 0;
                 state.knowledge.docQuery = '';
+                state.knowledge.renaming = false;
                 if (el.kbDocSearch) el.kbDocSearch.value = '';
                 renderKnowledge();
             });
@@ -1488,7 +1493,16 @@
         const canWrite = Boolean(active && active.can_write);
         el.kbUploadBtn?.classList.toggle('d-none', !canWrite);
         el.kbDeleteBtn?.classList.toggle('d-none', !canWrite);
-        el.kbRenameBtn?.classList.toggle('d-none', !canWrite);
+
+        const renaming = Boolean(active && state.knowledge.renaming);
+        el.kbTitle?.classList.toggle('d-none', renaming);
+        el.kbRenameInput?.classList.toggle('d-none', !renaming);
+        el.kbRenameSaveBtn?.classList.toggle('d-none', !renaming);
+        el.kbRenameCancelBtn?.classList.toggle('d-none', !renaming);
+        el.kbRenameBtn?.classList.toggle('d-none', !canWrite || renaming);
+        if (renaming && el.kbRenameInput) {
+            el.kbRenameInput.value = String(active.name || '');
+        }
 
         if (el.kbReadyHint) {
             const notes = [];
@@ -3140,31 +3154,71 @@
             startKnowledgePolling();
         });
 
+        function syncKbRenameUi(renaming) {
+            const base = state.knowledge.bases.find((b) => Number(b.id) === Number(state.knowledge.activeId));
+            const canWrite = Boolean(base && base.can_write);
+            el.kbTitle?.classList.toggle('d-none', renaming);
+            el.kbRenameInput?.classList.toggle('d-none', !renaming);
+            el.kbRenameSaveBtn?.classList.toggle('d-none', !renaming);
+            el.kbRenameCancelBtn?.classList.toggle('d-none', !renaming);
+            el.kbRenameBtn?.classList.toggle('d-none', !canWrite || renaming);
+        }
+
+        function stopKbRename() {
+            state.knowledge.renaming = false;
+            if (el.kbRenameInput) el.kbRenameInput.value = '';
+            syncKbRenameUi(false);
+        }
+
+        async function saveKbRename() {
+            const base = state.knowledge.bases.find((b) => Number(b.id) === Number(state.knowledge.activeId));
+            if (!base || !el.kbRenameInput) return;
+
+            const name = (el.kbRenameInput.value || '').trim();
+            if (!name) {
+                alertify.error(t('name_required', 'Name is required.'));
+                el.kbRenameInput.focus();
+                return;
+            }
+
+            try {
+                await apiFetch(`/api/knowledge/bases/${base.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ name }),
+                });
+                base.name = name;
+                state.knowledge.renaming = false;
+                renderKnowledge();
+                alertify.success(t('saved_success', 'Saved'));
+            } catch (err) {
+                alertify.error(err.message);
+            }
+        }
+
         el.kbRenameBtn?.addEventListener('click', () => {
             const base = state.knowledge.bases.find((b) => Number(b.id) === Number(state.knowledge.activeId));
-            if (!base) return;
+            if (!base || !el.kbRenameInput) return;
 
-            alertify.prompt(
-                t('rename_knowledge_base', 'Rename knowledge base'),
-                '',
-                base.name || '',
-                async (_, value) => {
-                    const name = (value || '').trim();
-                    if (!name) return;
-                    try {
-                        await apiFetch(`/api/knowledge/bases/${base.id}`, {
-                            method: 'PUT',
-                            body: JSON.stringify({ name }),
-                        });
-                        base.name = name;
-                        renderKnowledge();
-                        alertify.success(t('saved_success', 'Saved'));
-                    } catch (err) {
-                        alertify.error(err.message);
-                    }
-                },
-                () => {}
-            );
+            state.knowledge.renaming = true;
+            el.kbRenameInput.value = String(base.name || '');
+            syncKbRenameUi(true);
+            el.kbRenameInput.focus();
+            el.kbRenameInput.select();
+        });
+
+        el.kbRenameSaveBtn?.addEventListener('click', saveKbRename);
+        el.kbRenameCancelBtn?.addEventListener('click', stopKbRename);
+
+        el.kbRenameInput?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                saveKbRename();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stopKbRename();
+            }
         });
 
         el.kbDeleteBtn?.addEventListener('click', () => {

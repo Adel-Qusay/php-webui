@@ -44,7 +44,10 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
 
                     <div class="col-md-8">
                         <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                            <div class="fw-semibold text-truncate" id="kbTitle">—</div>
+                            <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:0">
+                                <div class="fw-semibold text-truncate" id="kbTitle">—</div>
+                                <input type="text" id="kbRenameInput" class="form-control form-control-sm ec-input d-none" maxlength="60" style="max-width:280px" aria-label="<?= $esc($i18n['rename_knowledge_base']) ?>">
+                            </div>
                             <div class="d-flex gap-2">
                                 <input type="file" id="kbFileInput" class="d-none" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp">
                                 <?php if ($isAdmin): ?>
@@ -54,6 +57,12 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                                 <?php endif; ?>
                                 <button type="button" class="btn btn-sm ec-btn-accent d-none" id="kbUploadBtn">
                                     <i class="bi bi-upload"></i> <span data-i18n="upload_documents"><?= $esc($i18n['upload_documents']) ?></span>
+                                </button>
+                                <button type="button" class="btn btn-sm ec-btn-accent d-none" id="kbRenameSaveBtn" title="<?= $esc($i18n['save']) ?>" aria-label="<?= $esc($i18n['save']) ?>">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm ec-btn-outline d-none" id="kbRenameCancelBtn" title="<?= $esc($i18n['cancel']) ?>" aria-label="<?= $esc($i18n['cancel']) ?>">
+                                    <i class="bi bi-x-lg"></i>
                                 </button>
                                 <button type="button" class="btn btn-sm ec-btn-outline d-none" id="kbRenameBtn" title="<?= $esc($i18n['rename']) ?>" aria-label="<?= $esc($i18n['rename']) ?>">
                                     <i class="bi bi-pencil"></i>
