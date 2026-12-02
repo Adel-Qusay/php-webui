@@ -1924,7 +1924,7 @@
 
         const badge = document.createElement('span');
         badge.className = 'ec-announcement-type';
-        badge.textContent = type;
+        badge.textContent = t(`type_${type}`, type);
 
         const title = document.createElement('h4');
         title.textContent = String(item.title || '');

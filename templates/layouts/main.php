@@ -68,7 +68,7 @@ $faviconSrc = !empty($branding['has_favicon'])
                 </div>
 
                 <div class="ec-topbar-end">
-                    <button type="button" class="ec-icon-btn position-relative" id="announcementBellBtn" title="Notifications" aria-label="Notifications">
+                    <button type="button" class="ec-icon-btn position-relative" id="announcementBellBtn" title="<?= $esc($i18n['notifications']) ?>" aria-label="<?= $esc($i18n['notifications']) ?>">
                         <i class="bi bi-bell"></i>
                         <span id="announcementBadge" class="ec-notif-badge d-none">0</span>
                     </button>
@@ -158,7 +158,7 @@ $faviconSrc = !empty($branding['has_favicon'])
             <div class="modal-content ec-settings-modal">
                 <div class="modal-header border-0">
                     <div>
-                        <h2 class="h6 mb-1" id="announcementModalTitle">Notifications</h2>
+                        <h2 class="h6 mb-1" id="announcementModalTitle" data-i18n="notifications"><?= $esc($i18n['notifications']) ?></h2>
                         <div class="small text-secondary" id="announcementModalSubtitle"></div>
                     </div>
                     <button type="button" class="btn-close" id="announcementModalClose" data-bs-dismiss="modal" aria-label="<?= $esc($i18n['close']) ?>"></button>
