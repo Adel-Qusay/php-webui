@@ -92,9 +92,11 @@ final class SettingsController
             'guest_daily_messages' => (int) ($allApp['guest_daily_messages'] ?? 10),
             'guest_mode_key' => (string) ($allApp['guest_mode_key'] ?? 'fast'),
             'welcome_title' => (string) ($allApp['welcome_title'] ?? ''),
+            'welcome_titles' => $this->decodeTitleMap((string) ($allApp['welcome_titles_json'] ?? '{}')),
             'welcome_animation' => ($allApp['welcome_animation'] ?? '1') === '1',
             'suggestions_enabled' => ($allApp['suggestions_enabled'] ?? '1') === '1',
             'suggestions' => $this->decodeSuggestions((string) ($allApp['suggestions_json'] ?? '')),
+            'suggestions_i18n' => $this->decodeSuggestionsMap((string) ($allApp['suggestions_i18n_json'] ?? '{}')),
             'theme_preset' => (string) ($allApp['theme_preset'] ?? 'default'),
             'theme_accent' => (string) ($allApp['theme_accent'] ?? '#2684FF'),
             'theme_accent_hover' => (string) ($allApp['theme_accent_hover'] ?? '#1A73E8'),
@@ -165,6 +167,12 @@ final class SettingsController
         }
         if (array_key_exists('welcome_title', $body)) {
             $updates['welcome_title'] = InputValidator::cleanString((string) ($body['welcome_title'] ?? ''), 120, true, 'welcome title');
+        }
+        if (array_key_exists('welcome_titles', $body)) {
+            $updates['welcome_titles_json'] = $this->sanitizeTitleMap($body['welcome_titles']);
+        }
+        if (array_key_exists('suggestions_i18n', $body)) {
+            $updates['suggestions_i18n_json'] = $this->sanitizeSuggestionsMap($body['suggestions_i18n']);
         }
         if (array_key_exists('welcome_animation', $body)) {
             $updates['welcome_animation'] = !empty($body['welcome_animation']) ? '1' : '0';
@@ -807,6 +815,76 @@ final class SettingsController
         $stmt = $this->pdo->prepare('UPDATE users SET is_active = :active, role = :role, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
         $stmt->execute([':active' => $isActive, ':role' => $role, ':id' => $id]);
         Response::json(['ok' => true]);
+    }
+
+    /**
+     * @param mixed $input
+     */
+    private function sanitizeTitleMap($input): string
+    {
+        $items = is_string($input) ? json_decode($input, true) : $input;
+        if (!is_array($items)) {
+            return '{}';
+        }
+
+        $out = [];
+        foreach (['en', 'ar', 'fr'] as $lang) {
+            $value = trim((string) ($items[$lang] ?? ''));
+            if ($value !== '') {
+                $out[$lang] = mb_substr($value, 0, 120, 'UTF-8');
+            }
+        }
+
+        return json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function decodeTitleMap(string $json): array
+    {
+        if ($json === '') {
+            return [];
+        }
+
+        $decoded = json_decode($this->sanitizeTitleMap($json), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param mixed $input
+     */
+    private function sanitizeSuggestionsMap($input): string
+    {
+        $items = is_string($input) ? json_decode($input, true) : $input;
+        if (!is_array($items)) {
+            return '{}';
+        }
+
+        $out = [];
+        foreach (['en', 'ar', 'fr'] as $lang) {
+            $clean = json_decode($this->sanitizeSuggestions($items[$lang] ?? []), true);
+            if (is_array($clean)) {
+                $out[$lang] = $clean;
+            }
+        }
+
+        return json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+    }
+
+    /**
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function decodeSuggestionsMap(string $json): array
+    {
+        if ($json === '') {
+            return [];
+        }
+
+        $decoded = json_decode($this->sanitizeSuggestionsMap($json), true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     /**

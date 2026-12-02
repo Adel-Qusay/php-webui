@@ -304,7 +304,14 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                         <div class="ec-settings-pane d-none" data-settings-pane="interface">
                             <div class="ec-admin-list">
                                 <div class="ec-provider-card">
-                                    <div class="fw-semibold small mb-2" data-i18n="welcome_section"><?= $esc($i18n['welcome_section']) ?></div>
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <div class="fw-semibold small" data-i18n="welcome_section"><?= $esc($i18n['welcome_section']) ?></div>
+                                        <select class="form-select form-select-sm ec-select-compact" id="adminInterfaceLang" aria-label="<?= $esc($i18n['language']) ?>">
+                                            <option value="en">English</option>
+                                            <option value="ar">العربية</option>
+                                            <option value="fr">Français</option>
+                                        </select>
+                                    </div>
                                     <div class="mb-3">
                                         <label class="ec-label" for="adminWelcomeTitle" data-i18n="welcome_title"><?= $esc($i18n['welcome_title']) ?></label>
                                         <input type="text" class="form-control form-control-sm ec-input" id="adminWelcomeTitle" maxlength="120" placeholder="<?= $esc($i18n['welcome_title']) ?>">

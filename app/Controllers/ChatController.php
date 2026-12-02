@@ -217,7 +217,19 @@ final class ChatController
     {
         $i18n = I18n::all($lang);
 
-        $title = trim((string) $this->appSettingsModel->get('welcome_title', ''));
+        $titles = [];
+        $titlesDecoded = json_decode((string) $this->appSettingsModel->get('welcome_titles_json', '{}'), true);
+        if (is_array($titlesDecoded)) {
+            foreach (['en', 'ar', 'fr'] as $code) {
+                $value = trim((string) ($titlesDecoded[$code] ?? ''));
+                if ($value !== '') {
+                    $titles[$code] = mb_substr($value, 0, 120, 'UTF-8');
+                }
+            }
+        }
+
+        $legacyTitle = trim((string) $this->appSettingsModel->get('welcome_title', ''));
+        $title = $titles[$lang] ?? $legacyTitle;
         $customTitle = $title !== '';
         if (!$customTitle) {
             $title = (string) ($i18n['welcome_title'] ?? "What's on the agenda today?");
@@ -237,40 +249,25 @@ final class ChatController
             ];
         }
 
-        $suggestions = [];
-        $custom = false;
-        $raw = (string) $this->appSettingsModel->get('suggestions_json', '');
-        if ($raw === '[]') {
-            $custom = true;
-        } elseif ($raw !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                foreach (array_slice($decoded, 0, 6) as $item) {
-                    if (!is_array($item)) {
-                        continue;
-                    }
-                    $sTitle = trim((string) ($item['title'] ?? ''));
-                    $sPrompt = trim((string) ($item['prompt'] ?? ''));
-                    $icon = (string) ($item['icon'] ?? 'bi-image');
-                    if (!preg_match('/^bi-[a-z0-9-]{1,40}$/', $icon)) {
-                        $icon = 'bi-image';
-                    }
-                    if ($sTitle === '' || $sPrompt === '') {
-                        continue;
-                    }
-                    $custom = true;
-                    $suggestions[] = [
-                        'title' => mb_substr($sTitle, 0, 80, 'UTF-8'),
-                        'prompt' => mb_substr($sPrompt, 0, 500, 'UTF-8'),
-                        'icon' => $icon,
-                        'enabled' => !empty($item['enabled']),
-                    ];
-                }
-            }
-        }
+        $perLanguage = json_decode((string) $this->appSettingsModel->get('suggestions_i18n_json', '{}'), true);
+        $perLanguageList = is_array($perLanguage)
+            ? $this->normalizeSuggestionList($perLanguage[$lang] ?? [])
+            : [];
 
-        if (!$custom) {
+        $legacyRaw = (string) $this->appSettingsModel->get('suggestions_json', '');
+        $legacyList = $legacyRaw !== ''
+            ? $this->normalizeSuggestionList(json_decode($legacyRaw, true))
+            : [];
+
+        if ($perLanguageList !== []) {
+            $suggestions = $perLanguageList;
+            $custom = true;
+        } elseif ($legacyList !== []) {
+            $suggestions = $legacyList;
+            $custom = true;
+        } else {
             $suggestions = $defaults;
+            $custom = false;
         }
 
         $suggestions = array_values(array_filter($suggestions, static fn (array $s): bool => !empty($s['enabled'])));
@@ -296,6 +293,41 @@ final class ChatController
             'accent' => $accent,
             'accent_hover' => $accentHover,
         ];
+    }
+
+    /**
+     * @param mixed $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function normalizeSuggestionList($items): array
+    {
+        if (!is_array($items)) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_slice($items, 0, 6) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $title = trim((string) ($item['title'] ?? ''));
+            $prompt = trim((string) ($item['prompt'] ?? ''));
+            if ($title === '' || $prompt === '') {
+                continue;
+            }
+            $icon = (string) ($item['icon'] ?? 'bi-image');
+            if (!preg_match('/^bi-[a-z0-9-]{1,40}$/', $icon)) {
+                $icon = 'bi-image';
+            }
+            $out[] = [
+                'title' => mb_substr($title, 0, 80, 'UTF-8'),
+                'prompt' => mb_substr($prompt, 0, 500, 'UTF-8'),
+                'icon' => $icon,
+                'enabled' => !empty($item['enabled']),
+            ];
+        }
+
+        return $out;
     }
 
     public function listConversations(): void

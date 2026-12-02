@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Private (non-persisted) chats, conversation search, rename, delete, and export to Markdown/JSON.
 - Guest access: account-less chats with an admin-configurable daily message limit, counted per session and per IP, with ephemeral conversations that are never stored, plus a language switcher on the guest page.
 - Pinned/bookmarked conversations, ordered first in the sidebar.
-- Customizable welcome screen: editable hero title, fade/slide animation, up to six suggested prompts with icons and visibility toggles, and template color presets with a custom accent color.
+- Customizable welcome screen: editable hero title, fade/slide animation, up to six suggested prompts with icons and visibility toggles, and template color presets with a custom accent color — all configurable per language (English, Arabic, French).
 - English, Arabic (RTL), and French interfaces with dark, light, and system themes.
 
 #### Knowledge base and RAG

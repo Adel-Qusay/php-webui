@@ -95,7 +95,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - **Private mode**: keep a conversation ephemeral so it is never written to the database.
 - **Searchable history** grouped by creation date (Today, Yesterday, Previous 7/30 days, Older) with **load more**, rename, delete, export to Markdown or JSON, and **pin/bookmark** conversations to keep them on top.
 - **Responsive UI** with Dark / Light / System themes, selectable fonts, and full **RTL** support.
-- **Customizable welcome screen**: edit the hero title, animate it, and manage up to six suggested prompts (text + Bootstrap icon + on/off) from Settings, plus template color presets and a custom accent color.
+- **Customizable welcome screen per language**: edit the hero title and up to six suggested prompts (text + Bootstrap icon + on/off) separately for English, Arabic, and French, animate it, and choose template colors with a custom accent.
 
 ### Knowledge base & RAG
 

@@ -56,6 +56,8 @@
         selectedKbIds: [],
         adminUsers: { offset: 0, limit: 25, q: '', total: 0 },
         library: { offset: 0, limit: 25, q: '', total: 0 },
+        interfaceLang: 'en',
+        interfaceDraft: { titles: {}, suggestions: {} },
     };
 
     if (state.guest) {
@@ -138,6 +140,7 @@
         adminGuestLimit: document.getElementById('adminGuestLimit'),
         adminGuestMode: document.getElementById('adminGuestMode'),
         adminWelcomeTitle: document.getElementById('adminWelcomeTitle'),
+        adminInterfaceLang: document.getElementById('adminInterfaceLang'),
         adminWelcomeAnimation: document.getElementById('adminWelcomeAnimation'),
         adminSuggestionsEnabled: document.getElementById('adminSuggestionsEnabled'),
         adminSuggestionsList: document.getElementById('adminSuggestionsList'),
@@ -2185,7 +2188,6 @@
         if (!el.adminWelcomeTitle) return;
         const p = state.adminPlatform || {};
 
-        el.adminWelcomeTitle.value = p.welcome_title || '';
         if (el.adminWelcomeAnimation) el.adminWelcomeAnimation.checked = p.welcome_animation !== false;
         if (el.adminSuggestionsEnabled) el.adminSuggestionsEnabled.checked = p.suggestions_enabled !== false;
 
@@ -2198,7 +2200,51 @@
             el.adminThemeAccentHover?.value || '#1A73E8'
         );
 
-        renderSuggestionEditors(Array.isArray(p.suggestions) ? p.suggestions : []);
+        state.interfaceDraft = {
+            titles: Object.assign({}, p.welcome_titles || {}),
+            suggestions: Object.assign({}, p.suggestions_i18n || {}),
+        };
+
+        const hasPerLanguage = Object.keys(state.interfaceDraft.suggestions).length > 0;
+        if (!hasPerLanguage && Array.isArray(p.suggestions) && p.suggestions.length > 0) {
+            ['en', 'ar', 'fr'].forEach((lang) => {
+                state.interfaceDraft.suggestions[lang] = p.suggestions.map((item) => Object.assign({}, item));
+            });
+        }
+
+        const docLang = String(document.documentElement.lang || 'en').slice(0, 2);
+        state.interfaceLang = ['en', 'ar', 'fr'].includes(docLang) ? docLang : 'en';
+        if (el.adminInterfaceLang) el.adminInterfaceLang.value = state.interfaceLang;
+
+        renderInterfaceLang();
+    }
+
+    function currentInterfaceLang() {
+        const value = el.adminInterfaceLang?.value || state.interfaceLang || 'en';
+        return ['en', 'ar', 'fr'].includes(value) ? value : 'en';
+    }
+
+    function renderInterfaceLang() {
+        const lang = currentInterfaceLang();
+        state.interfaceLang = lang;
+        const p = state.adminPlatform || {};
+        const draft = state.interfaceDraft || { titles: {}, suggestions: {} };
+
+        const title = draft.titles[lang] ?? p.welcome_title ?? '';
+        if (el.adminWelcomeTitle) el.adminWelcomeTitle.value = title;
+
+        const list = Array.isArray(draft.suggestions[lang]) ? draft.suggestions[lang] : [];
+        renderSuggestionEditors(list);
+    }
+
+    function captureInterfaceLang() {
+        const lang = currentInterfaceLang();
+        state.interfaceLang = lang;
+        if (!state.interfaceDraft) {
+            state.interfaceDraft = { titles: {}, suggestions: {} };
+        }
+        state.interfaceDraft.titles[lang] = (el.adminWelcomeTitle?.value || '').trim();
+        state.interfaceDraft.suggestions[lang] = collectSuggestions();
     }
 
     function renderSuggestionEditors(items) {
@@ -2277,41 +2323,52 @@
     }
 
     async function saveInterfaceSettings() {
+        captureInterfaceLang();
+
         const accent = el.adminThemeAccent?.value || '#2684FF';
         const hover = el.adminThemeAccentHover?.value || '#1A73E8';
-        const title = (el.adminWelcomeTitle?.value || '').trim();
-        const suggestions = collectSuggestions();
+        const titles = state.interfaceDraft.titles || {};
+        const suggestionsMap = state.interfaceDraft.suggestions || {};
 
         try {
             await apiFetch('/api/admin/platform', {
                 method: 'PUT',
                 body: JSON.stringify({
-                    welcome_title: title,
+                    welcome_titles: titles,
+                    suggestions_i18n: suggestionsMap,
                     welcome_animation: Boolean(el.adminWelcomeAnimation?.checked),
                     suggestions_enabled: Boolean(el.adminSuggestionsEnabled?.checked),
-                    suggestions,
                     theme_preset: el.adminThemePreset?.value || 'default',
                     theme_accent: accent,
                     theme_accent_hover: hover,
                 }),
             });
 
-            state.adminPlatform.welcome_title = title;
+            state.adminPlatform.welcome_titles = titles;
+            state.adminPlatform.suggestions_i18n = suggestionsMap;
             state.adminPlatform.welcome_animation = Boolean(el.adminWelcomeAnimation?.checked);
             state.adminPlatform.suggestions_enabled = Boolean(el.adminSuggestionsEnabled?.checked);
-            state.adminPlatform.suggestions = suggestions;
             state.adminPlatform.theme_preset = el.adminThemePreset?.value || 'default';
             state.adminPlatform.theme_accent = accent;
             state.adminPlatform.theme_accent_hover = hover;
 
             applyThemeColors(accent, hover);
 
-            state.welcomeCustom = title !== '';
-            state.welcomeTitle = title !== '' ? title : (state.i18n.welcome_title || state.welcomeTitle);
+            const docLang = String(document.documentElement.lang || 'en').slice(0, 2);
+            const liveLang = ['en', 'ar', 'fr'].includes(docLang) ? docLang : 'en';
+            const liveTitle = (titles[liveLang] || '').trim();
+            const liveList = Array.isArray(suggestionsMap[liveLang]) ? suggestionsMap[liveLang] : [];
+
+            state.welcomeCustom = liveTitle !== '';
+            state.welcomeTitle = liveTitle !== '' ? liveTitle : (state.i18n.welcome_title || state.welcomeTitle);
             state.suggestionsCustom = true;
-            state.suggestions = Boolean(el.adminSuggestionsEnabled?.checked)
-                ? suggestions.filter((s) => s.enabled)
-                : [];
+
+            if (Boolean(el.adminSuggestionsEnabled?.checked)) {
+                const enabled = liveList.filter((s) => s.enabled);
+                state.suggestions = enabled.length > 0 ? enabled : defaultSuggestions(state.i18n);
+            } else {
+                state.suggestions = [];
+            }
 
             if (el.welcomeTitleEl) el.welcomeTitleEl.textContent = state.welcomeTitle;
             renderSuggestions();
@@ -2813,6 +2870,10 @@
         el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
 
         el.adminAddSuggestionBtn?.addEventListener('click', () => addSuggestionEditor({ enabled: true }));
+        el.adminInterfaceLang?.addEventListener('change', () => {
+            captureInterfaceLang();
+            renderInterfaceLang();
+        });
         el.saveInterfaceBtn?.addEventListener('click', saveInterfaceSettings);
         el.adminThemePreset?.addEventListener('change', () => {
             const colors = THEME_PRESETS[el.adminThemePreset.value];
