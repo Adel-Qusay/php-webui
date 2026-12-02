@@ -121,6 +121,9 @@ return static function (
     Flight::route('PATCH /api/admin/users/@id:[0-9]+', static function (string $id) use ($settingsController): void {
         $settingsController->updateUser((int) $id);
     });
+    Flight::route('DELETE /api/admin/users/@id:[0-9]+', static function (string $id) use ($settingsController): void {
+        $settingsController->deleteUser((int) $id);
+    });
     Flight::route('POST /api/admin/providers', [$settingsController, 'saveProvider']);
     Flight::route('DELETE /api/admin/providers/@id:[0-9]+', static function (string $id) use ($settingsController): void {
         $settingsController->deleteProvider((int) $id);

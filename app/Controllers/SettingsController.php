@@ -817,6 +817,79 @@ final class SettingsController
         Response::json(['ok' => true]);
     }
 
+    public function deleteUser(int $id): void
+    {
+        $admin = $this->auth->requireAdmin();
+        if (!$admin || !$this->auth->requireCsrf()) {
+            return;
+        }
+        if ((int) $admin['id'] === $id) {
+            Response::error('You cannot delete your own account.', 422);
+            return;
+        }
+
+        $stmt = $this->pdo->prepare('SELECT id, name, role FROM users WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        $target = $stmt->fetch();
+        if ($target === false) {
+            Response::error('User not found.', 404);
+            return;
+        }
+
+        if ((string) $target['role'] === 'admin') {
+            $admins = (int) $this->pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+            if ($admins <= 1) {
+                Response::error('You cannot delete the last administrator.', 422);
+                return;
+            }
+        }
+
+        $uploadsPath = (string) ($this->config['uploads_path'] ?? '');
+        $knowledgePath = (string) ($this->config['knowledge_path'] ?? '');
+
+        $files = [];
+        $stmt = $this->pdo->prepare('SELECT stored_name FROM attachments WHERE user_id = :id');
+        $stmt->execute([':id' => $id]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $stored) {
+            $files[] = $uploadsPath . DIRECTORY_SEPARATOR . basename((string) $stored);
+        }
+        $stmt = $this->pdo->prepare('SELECT stored_name FROM kb_documents WHERE user_id = :id');
+        $stmt->execute([':id' => $id]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $stored) {
+            $files[] = $knowledgePath . DIRECTORY_SEPARATOR . basename((string) $stored);
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            // Keep shared knowledge bases available to the team after the owner leaves.
+            $reassign = $this->pdo->prepare('UPDATE knowledge_bases SET user_id = NULL WHERE user_id = :id AND is_shared = 1');
+            $reassign->execute([':id' => $id]);
+
+            $delete = $this->pdo->prepare('DELETE FROM users WHERE id = :id');
+            $delete->execute([':id' => $id]);
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        foreach ($files as $path) {
+            if ($path !== '' && is_file($path)) {
+                @unlink($path);
+            }
+        }
+
+        $this->logger->info('User deleted', [
+            'admin_id' => (int) $admin['id'],
+            'user_id' => $id,
+        ]);
+
+        Response::json(['ok' => true]);
+    }
+
     /**
      * @param mixed $input
      */

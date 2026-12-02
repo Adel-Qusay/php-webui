@@ -121,11 +121,11 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Branding: site name, logo, favicon, footer text.
 - Provider management: endpoints, encrypted keys, model lists, timeouts, connection tests, and **per-provider capabilities** so embedding/OCR providers never appear in the chat model list.
 - Mode management: map each mode to a provider/model and edit its prompt and temperature.
-- User management with server-side search and pagination for large deployments.
+- User management with server-side search, pagination, role/status editing, and safe user deletion (cleans up owned uploads and personal knowledge bases while keeping shared knowledge bases available).
 - Maintenance mode with a custom message.
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
-- Knowledge bases: shared (admin-managed) and personal, with pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
+- Knowledge bases: shared (admin-managed) and personal, with rename, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
 - Settings organized into five sections: **Appearance & customization**, **Account**, **Artificial intelligence** (providers, modes, embeddings & OCR), **Access & security** (users, external API, guardrails), and **System management** (statistics, maintenance, registration, guests, quotas, announcements). Each section starts with a title and short description and groups related options into cards.
 - External REST API toggle with a rotatable bearer token.
 - Admin announcements: broadcast a message to everyone, registered users only, or guests only; it appears once as a popup and stays in the notification bell. Optional schedule, type, and dismissibility.

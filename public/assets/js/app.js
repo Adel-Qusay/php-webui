@@ -188,6 +188,7 @@
         kbUploadBtn: document.getElementById('kbUploadBtn'),
         kbFileInput: document.getElementById('kbFileInput'),
         kbDeleteBtn: document.getElementById('kbDeleteBtn'),
+        kbRenameBtn: document.getElementById('kbRenameBtn'),
         kbProcessQueueBtn: document.getElementById('kbProcessQueueBtn'),
         kbReadyHint: document.getElementById('kbReadyHint'),
         kbDocSearch: document.getElementById('kbDocSearch'),
@@ -1487,6 +1488,7 @@
         const canWrite = Boolean(active && active.can_write);
         el.kbUploadBtn?.classList.toggle('d-none', !canWrite);
         el.kbDeleteBtn?.classList.toggle('d-none', !canWrite);
+        el.kbRenameBtn?.classList.toggle('d-none', !canWrite);
 
         if (el.kbReadyHint) {
             const notes = [];
@@ -3138,6 +3140,33 @@
             startKnowledgePolling();
         });
 
+        el.kbRenameBtn?.addEventListener('click', () => {
+            const base = state.knowledge.bases.find((b) => Number(b.id) === Number(state.knowledge.activeId));
+            if (!base) return;
+
+            alertify.prompt(
+                t('rename_knowledge_base', 'Rename knowledge base'),
+                '',
+                base.name || '',
+                async (_, value) => {
+                    const name = (value || '').trim();
+                    if (!name) return;
+                    try {
+                        await apiFetch(`/api/knowledge/bases/${base.id}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ name }),
+                        });
+                        base.name = name;
+                        renderKnowledge();
+                        alertify.success(t('saved_success', 'Saved'));
+                    } catch (err) {
+                        alertify.error(err.message);
+                    }
+                },
+                () => {}
+            );
+        });
+
         el.kbDeleteBtn?.addEventListener('click', () => {
             const baseId = state.knowledge.activeId;
             if (!baseId) return;
@@ -3624,6 +3653,7 @@
                         <th>${R.escapeHtml(t('role', 'Role'))}</th>
                         <th>${R.escapeHtml(t('enabled', 'Active'))}</th>
                         <th>${R.escapeHtml(t('created', 'Created'))}</th>
+                        <th></th>
                     </tr>
                 </thead>
             `;
@@ -3704,7 +3734,40 @@
                 createdTd.textContent = String(u.created_at || '');
                 createdTd.dataset.label = t('created', 'Created');
 
-                tr.append(idTd, nameTd, emailTd, roleTd, activeTd, createdTd);
+                const actionsTd = document.createElement('td');
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'ec-icon-btn';
+                delBtn.title = t('delete_user', 'Delete user');
+                delBtn.setAttribute('aria-label', delBtn.title);
+                delBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+                delBtn.disabled = isSelf;
+                if (isSelf) {
+                    delBtn.classList.add('opacity-50');
+                }
+                delBtn.addEventListener('click', () => {
+                    if (isSelf) return;
+                    alertify.confirm(
+                        t('delete_user', 'Delete user'),
+                        t('confirm_delete_user', 'Delete this user and all their data? This cannot be undone.'),
+                        async () => {
+                            try {
+                                await apiFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+                                alertify.success(t('deleted_success', 'Deleted'));
+                                if (users.length === 1 && offset > 0) {
+                                    state.adminUsers.offset = Math.max(0, offset - limit);
+                                }
+                                await loadAdminUsers();
+                            } catch (err) {
+                                alertify.error(err.message);
+                            }
+                        },
+                        () => {}
+                    );
+                });
+                actionsTd.appendChild(delBtn);
+
+                tr.append(idTd, nameTd, emailTd, roleTd, activeTd, createdTd, actionsTd);
                 tbody.appendChild(tr);
             });
 

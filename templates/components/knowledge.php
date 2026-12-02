@@ -55,6 +55,9 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
                                 <button type="button" class="btn btn-sm ec-btn-accent d-none" id="kbUploadBtn">
                                     <i class="bi bi-upload"></i> <span data-i18n="upload_documents"><?= $esc($i18n['upload_documents']) ?></span>
                                 </button>
+                                <button type="button" class="btn btn-sm ec-btn-outline d-none" id="kbRenameBtn" title="<?= $esc($i18n['rename']) ?>" aria-label="<?= $esc($i18n['rename']) ?>">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
                                 <button type="button" class="btn btn-sm ec-btn-outline d-none" id="kbDeleteBtn">
                                     <i class="bi bi-trash3"></i>
                                 </button>
