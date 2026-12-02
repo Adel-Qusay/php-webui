@@ -262,7 +262,7 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                         <div class="ec-setting-desc"><?= $esc((string) $user['email']) ?></div>
                                     </div>
                                 </div>
-                                <button type="button" class="btn btn-sm ec-btn-outline" id="signOutBtn" data-i18n="sign_out">
+                                <button type="button" class="btn btn-sm ec-btn-danger" id="signOutBtn" data-i18n="sign_out">
                                     <?= $esc($i18n['sign_out']) ?>
                                 </button>
                             </div>

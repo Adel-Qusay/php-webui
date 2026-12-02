@@ -68,7 +68,7 @@ $faviconSrc = !empty($branding['has_favicon'])
                 </div>
 
                 <div class="ec-topbar-end">
-                    <button type="button" class="ec-icon-btn position-relative" id="announcementBellBtn" title="<?= $esc($i18n['notifications']) ?>" aria-label="<?= $esc($i18n['notifications']) ?>">
+                    <button type="button" class="ec-icon-btn position-relative d-none" id="announcementBellBtn" title="<?= $esc($i18n['notifications']) ?>" aria-label="<?= $esc($i18n['notifications']) ?>">
                         <i class="bi bi-bell"></i>
                         <span id="announcementBadge" class="ec-notif-badge d-none">0</span>
                     </button>

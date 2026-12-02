@@ -1931,8 +1931,12 @@
     // Announcements
     // =========================================================================
     function updateAnnouncementBadge() {
-        if (!el.announcementBadge) return;
         const count = Number(state.announcements.unread || 0);
+        const items = Array.isArray(state.announcements.items) ? state.announcements.items.length : 0;
+        const history = Array.isArray(state.announcements.history) ? state.announcements.history.length : 0;
+        el.announcementBellBtn?.classList.toggle('d-none', items + history === 0);
+
+        if (!el.announcementBadge) return;
         el.announcementBadge.textContent = String(count);
         el.announcementBadge.classList.toggle('d-none', count <= 0);
     }
