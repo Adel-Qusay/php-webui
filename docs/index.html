@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PHP WebUI — Self-hosted AI chat for small teams</title>
+    <meta name="description" content="A lightweight, self-hosted AI chat UI built with PHP, FlightPHP, SQLite, and Bootstrap 5. Multi-provider, RAG knowledge bases, guest access, and full admin controls.">
+    <meta name="theme-color" content="#0b0d10">
+    <link rel="canonical" href="https://adel-qusay.github.io/php-webui/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="PHP WebUI — Self-hosted AI chat for small teams">
+    <meta property="og:description" content="Bring your own API keys or local models. RAG knowledge bases, guest access, quotas, announcements, and a clean admin panel — all in PHP + SQLite.">
+    <meta property="og:url" content="https://adel-qusay.github.io/php-webui/">
+    <meta property="og:image" content="https://adel-qusay.github.io/php-webui/screenshots/dark-home.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232684FF'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ffffff'/%3E%3C/svg%3E">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link id="bootstrapCssLink" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "PHP WebUI",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any (PHP 8.1+)",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://github.com/Adel-Qusay/php-webui",
+      "description": "Lightweight self-hosted AI chat UI for small teams, built with PHP, FlightPHP, SQLite, and Bootstrap 5."
+    }
+    </script>
+</head>
+<body>
+<a class="visually-hidden-focusable pw-skip" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+<nav class="navbar navbar-expand-lg fixed-top pw-navbar">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="#top">
+            <span class="pw-brand-mark"><i class="bi bi-stars"></i></span>
+            <span class="fw-semibold">PHP WebUI</span>
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav mx-auto gap-lg-1">
+                <li class="nav-item"><a class="nav-link" href="#features" data-i18n="nav.features">Features</a></li>
+                <li class="nav-item"><a class="nav-link" href="#screenshots" data-i18n="nav.screenshots">Screenshots</a></li>
+                <li class="nav-item"><a class="nav-link" href="#install" data-i18n="nav.install">Install</a></li>
+                <li class="nav-item"><a class="nav-link" href="https://github.com/Adel-Qusay/php-webui#readme" target="_blank" rel="noopener" data-i18n="nav.docs">Docs</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+                <button type="button" class="btn btn-sm pw-lang" id="langToggle" aria-label="Switch to Arabic">
+                    <i class="bi bi-translate"></i>
+                    <span id="langToggleLabel">العربية</span>
+                </button>
+                <a class="btn btn-sm pw-btn-ghost" href="https://github.com/Adel-Qusay/php-webui" target="_blank" rel="noopener">
+                    <i class="bi bi-github"></i>
+                    <span data-i18n="nav.github">GitHub</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<header id="top" class="pw-hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="pw-badge">
+                    <i class="bi bi-broadcast"></i>
+                    <span data-i18n="hero.badge">Self-hosted AI chat · PHP + SQLite</span>
+                </span>
+                <h1 class="display-4 fw-bold mt-4" data-i18n="hero.title">Your own AI workspace, on your own server.</h1>
+                <p class="lead pw-muted mt-3" data-i18n="hero.lead">
+                    A lightweight chat UI for small companies and organizations. Bring your own API keys or local models,
+                    add knowledge bases, invite your team, and stay in control of the data.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a class="btn btn-lg pw-btn-accent" href="https://github.com/Adel-Qusay/php-webui" target="_blank" rel="noopener">
+                        <i class="bi bi-github"></i>
+                        <span data-i18n="hero.ctaGithub">View on GitHub</span>
+                    </a>
+                    <a class="btn btn-lg pw-btn-outline" href="#install">
+                        <i class="bi bi-download"></i>
+                        <span data-i18n="hero.ctaInstall">Install in minutes</span>
+                    </a>
+                </div>
+                <div class="d-flex flex-wrap gap-4 mt-4 pw-meta">
+                    <span><i class="bi bi-check2-circle"></i> <span data-i18n="hero.meta1">PHP 8.1+ · SQLite</span></span>
+                    <span><i class="bi bi-shield-check"></i> <span data-i18n="hero.meta2">No cloud lock-in</span></span>
+                    <span><i class="bi bi-code-slash"></i> <span data-i18n="hero.meta3">MIT licensed</span></span>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <button type="button" class="pw-shot-frame pw-shot-button" data-bs-toggle="modal" data-bs-target="#shotModal"
+                        data-shot="screenshots/dark-home.png" data-caption-key="shot.home">
+                    <div class="pw-shot-bar" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                        <span class="pw-shot-url">php-webui.local</span>
+                    </div>
+                    <img src="screenshots/dark-home.png" alt="PHP WebUI home screen in dark theme" class="w-100" loading="eager">
+                </button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main id="main">
+    <section id="screenshots" class="pw-section">
+        <div class="container">
+            <div class="pw-section-head">
+                <span class="pw-eyebrow" data-i18n="screenshots.eyebrow">Screenshots</span>
+                <h2 data-i18n="screenshots.title">A focused interface, in your language.</h2>
+                <p class="pw-muted" data-i18n="screenshots.lead">Dark and light themes, full RTL support for Arabic, streaming answers, and a clean admin panel.</p>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-lg-8">
+                    <button type="button" class="pw-thumb pw-thumb-lg w-100" data-bs-toggle="modal" data-bs-target="#shotModal"
+                            data-shot="screenshots/chat-start.png" data-caption-key="shot.chatStart">
+                        <img src="screenshots/chat-start.png" alt="Streaming chat with code highlighting" loading="lazy">
+                        <span class="pw-thumb-caption" data-i18n="shot.chatStart">Streaming chat</span>
+                    </button>
+                </div>
+                <div class="col-lg-4">
+                    <div class="row g-3">
+                        <div class="col-6 col-lg-12">
+                            <button type="button" class="pw-thumb w-100" data-bs-toggle="modal" data-bs-target="#shotModal"
+                                    data-shot="screenshots/light-home.png" data-caption-key="shot.lightHome">
+                                <img src="screenshots/light-home.png" alt="Home screen in light theme" loading="lazy">
+                                <span class="pw-thumb-caption" data-i18n="shot.lightHome">Light theme</span>
+                            </button>
+                        </div>
+                        <div class="col-6 col-lg-12">
+                            <button type="button" class="pw-thumb w-100" data-bs-toggle="modal" data-bs-target="#shotModal"
+                                    data-shot="screenshots/settings.png" data-caption-key="shot.settings">
+                                <img src="screenshots/settings.png" alt="Admin settings panel" loading="lazy">
+                                <span class="pw-thumb-caption" data-i18n="shot.settings">Settings</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <button type="button" class="pw-thumb w-100" data-bs-toggle="modal" data-bs-target="#shotModal"
+                            data-shot="screenshots/ar-rtl-home.png" data-caption-key="shot.rtlHome">
+                        <img src="screenshots/ar-rtl-home.png" alt="Arabic interface with right-to-left layout" loading="lazy">
+                        <span class="pw-thumb-caption" data-i18n="shot.rtlHome">Arabic UI (RTL)</span>
+                    </button>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <button type="button" class="pw-thumb w-100" data-bs-toggle="modal" data-bs-target="#shotModal"
+                            data-shot="screenshots/chat-end.png" data-caption-key="shot.chatEnd">
+                        <img src="screenshots/chat-end.png" alt="Answer with sources and token usage" loading="lazy">
+                        <span class="pw-thumb-caption" data-i18n="shot.chatEnd">Answers & sources</span>
+                    </button>
+                </div>
+                <div class="col-lg-4">
+                    <div class="pw-card pw-card-soft h-100">
+                        <i class="bi bi-arrows-fullscreen pw-card-icon"></i>
+                        <h3 data-i18n="gallery.tipTitle">Click any screenshot</h3>
+                        <p class="pw-muted mb-0" data-i18n="gallery.tipBody">Open a larger preview to see the interface details.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="pw-section pw-section-alt">
+        <div class="container">
+            <div class="pw-section-head">
+                <span class="pw-eyebrow" data-i18n="features.eyebrow">Features</span>
+                <h2 data-i18n="features.title">Everything a small team needs, nothing it doesn't.</h2>
+                <p class="pw-muted" data-i18n="features.lead">Built to stay small: no Node build step, no external database, and no vendor lock-in.</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-chat-square-text pw-card-icon"></i>
+                        <h3 data-i18n="feature.1.title">Streaming chat &amp; modes</h3>
+                        <p class="pw-muted" data-i18n="feature.1.desc">Server-sent events, Markdown, code highlighting, attachments, private chats, and configurable modes for different tasks.</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-database-check pw-card-icon"></i>
+                        <h3 data-i18n="feature.2.title">Knowledge bases &amp; RAG</h3>
+                        <p class="pw-muted" data-i18n="feature.2.desc">SQLite FTS5 plus hybrid retrieval, OCR for scanned PDFs and images, cited sources, and an optional strict mode.</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-cpu pw-card-icon"></i>
+                        <h3 data-i18n="feature.3.title">Any provider, including local</h3>
+                        <p class="pw-muted" data-i18n="feature.3.desc">OpenAI, Gemini, Claude, DeepSeek, or any OpenAI-compatible endpoint such as Ollama and LM Studio.</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-sliders2 pw-card-icon"></i>
+                        <h3 data-i18n="feature.4.title">Admin without the clutter</h3>
+                        <p class="pw-muted" data-i18n="feature.4.desc">Five clear settings sections, per-language appearance, branding, user roles, quotas, and announcements.</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-people pw-card-icon"></i>
+                        <h3 data-i18n="feature.5.title">Guest access &amp; quotas</h3>
+                        <p class="pw-muted" data-i18n="feature.5.desc">Let visitors try the assistant under a daily message quota, with separate audience targeting for announcements.</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="pw-card h-100">
+                        <i class="bi bi-shield-check pw-card-icon"></i>
+                        <h3 data-i18n="feature.6.title">Security first</h3>
+                        <p class="pw-muted" data-i18n="feature.6.desc">Encrypted provider keys, CSRF protection, rate limiting, SSRF allowlists, CSP headers, and a public/ document root.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="install" class="pw-section">
+        <div class="container">
+            <div class="pw-section-head">
+                <span class="pw-eyebrow" data-i18n="install.eyebrow">Quick start</span>
+                <h2 data-i18n="install.title">Up and running in a few minutes.</h2>
+                <p class="pw-muted" data-i18n="install.lead">All you need is PHP 8.1+, Composer, and a writable storage directory.</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <ol class="pw-steps">
+                        <li>
+                            <div>
+                                <h3 data-i18n="install.step1.title">Get the code</h3>
+                                <p class="pw-muted" data-i18n="install.step1.desc">Clone the repository or download the latest release.</p>
+                                <pre class="pw-code" dir="ltr"><code>git clone https://github.com/Adel-Qusay/php-webui.git
+cd php-webui</code></pre>
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <h3 data-i18n="install.step2.title">Install dependencies</h3>
+                                <p class="pw-muted" data-i18n="install.step2.desc">Only PHP packages are required — there is no npm build step.</p>
+                                <pre class="pw-code" dir="ltr"><code>composer install --no-dev --optimize-autoloader</code></pre>
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <h3 data-i18n="install.step3.title">Configure the environment</h3>
+                                <p class="pw-muted" data-i18n="install.step3.desc">Copy the example file. Defaults work out of the box; the database and encryption key are created on first run.</p>
+                                <pre class="pw-code" dir="ltr"><code>cp .env.example .env      # Windows: copy .env.example .env</code></pre>
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <h3 data-i18n="install.step4.title">Run locally</h3>
+                                <p class="pw-muted" data-i18n="install.step4.desc">Open the app, create the first account, then add a provider key.</p>
+                                <pre class="pw-code" dir="ltr"><code>php -S 127.0.0.1:8000 -t public router.php</code></pre>
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <h3 data-i18n="install.step5.title">First-run setup</h3>
+                                <p class="pw-muted mb-0" data-i18n="install.step5.desc">The first account becomes the administrator. Add your API key under AI providers, then map modes to models.</p>
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+                <div class="col-lg-5">
+                    <div class="pw-card pw-card-accent mb-4">
+                        <h3 data-i18n="install.req.title">Requirements</h3>
+                        <ul class="pw-check-list">
+                            <li><i class="bi bi-check2"></i> <span data-i18n="req.php">PHP 8.1 or newer</span></li>
+                            <li><i class="bi bi-check2"></i> <span data-i18n="req.ext">PDO SQLite, mbstring, curl, OpenSSL, fileinfo</span></li>
+                            <li><i class="bi bi-check2"></i> <span data-i18n="req.composer">Composer</span></li>
+                            <li><i class="bi bi-check2"></i> <span data-i18n="req.web">Nginx or Apache — document root</span> <code>public/</code></li>
+                        </ul>
+                    </div>
+
+                    <div class="pw-notice">
+                        <i class="bi bi-info-circle"></i>
+                        <div>
+                            <h3 class="h6 mb-1" data-i18n="notice.title">This page is not the app</h3>
+                            <p class="pw-muted mb-0" data-i18n="notice.body">GitHub Pages only serves static files and cannot run PHP. Deploy PHP WebUI on any PHP 8.1+ host, VPS, or container.</p>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <a class="btn pw-btn-accent" href="https://github.com/Adel-Qusay/php-webui" target="_blank" rel="noopener">
+                            <i class="bi bi-github"></i>
+                            <span data-i18n="install.repoCta">Open the repository</span>
+                        </a>
+                        <a class="btn pw-btn-outline" href="https://github.com/Adel-Qusay/php-webui#readme" target="_blank" rel="noopener">
+                            <i class="bi bi-book"></i>
+                            <span data-i18n="install.docsCta">Read the full documentation</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="pw-footer">
+    <div class="container py-5">
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="pw-brand-mark"><i class="bi bi-stars"></i></span>
+                    <span class="fw-semibold">PHP WebUI</span>
+                </div>
+                <p class="pw-muted" data-i18n="footer.tagline">A lightweight self-hosted AI chat UI for small companies and organizations.</p>
+                <p class="pw-muted small mb-0" data-i18n="footer.built">This site is a static project page. The application runs on your own PHP server.</p>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h4 class="h6 pw-footer-title" data-i18n="footer.links">Links</h4>
+                <ul class="list-unstyled pw-footer-links">
+                    <li><a href="https://github.com/Adel-Qusay/php-webui" target="_blank" rel="noopener" data-i18n="footer.repo">Repository</a></li>
+                    <li><a href="https://github.com/Adel-Qusay/php-webui/issues" target="_blank" rel="noopener" data-i18n="footer.issues">Issues</a></li>
+                    <li><a href="https://github.com/Adel-Qusay/php-webui#readme" target="_blank" rel="noopener" data-i18n="footer.docs">Documentation</a></li>
+                    <li><a href="https://github.com/Adel-Qusay/php-webui/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="footer.license">MIT License</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-lg-4">
+                <h4 class="h6 pw-footer-title" data-i18n="footer.creditTitle">Credits</h4>
+                <p class="pw-muted mb-2" data-i18n="footer.creditBody">Designed and built for small teams that want to keep control of their AI stack.</p>
+                <a class="pw-credit" href="https://github.com/Adel-Qusay" target="_blank" rel="noopener">
+                    <i class="bi bi-github"></i>
+                    PHP WebUI Developed by AQ
+                </a>
+            </div>
+        </div>
+        <div class="pw-footer-bottom d-flex flex-wrap justify-content-between gap-2 mt-4 pt-4">
+            <span class="small pw-muted">© <span id="footerYear">2026</span> PHP WebUI</span>
+            <span class="small pw-muted" data-i18n="footer.madeWith">Made with PHP, FlightPHP, SQLite &amp; Bootstrap 5.</span>
+        </div>
+    </div>
+</footer>
+
+<div class="modal fade" id="shotModal" tabindex="-1" aria-labelledby="shotModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content pw-modal">
+            <div class="modal-header">
+                <h2 class="modal-title h6" id="shotModalTitle" data-i18n="gallery.preview">Preview</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <img id="shotModalImage" src="screenshots/dark-home.png" alt="" class="w-100">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
