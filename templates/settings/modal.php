@@ -410,6 +410,72 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user['name'] ?? 'U'), 0, 1, 'U
                                     <button type="button" class="btn btn-sm ec-btn-accent" id="ragSaveSettingsBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
                                 </div>
                             </div>
+
+                            <div class="ec-provider-card mb-3">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="ec-card-title mb-0" data-i18n="qdrant_title"><?= $esc($i18n['qdrant_title']) ?></div>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="qdrantEnabled">
+                                    </div>
+                                </div>
+                                <div class="ec-setting-desc mb-3" data-i18n="qdrant_hint"><?= $esc($i18n['qdrant_hint']) ?></div>
+
+                                <div class="row g-2">
+                                    <div class="col-md-8">
+                                        <label class="ec-label" for="qdrantUrl" data-i18n="qdrant_url"><?= $esc($i18n['qdrant_url']) ?></label>
+                                        <input type="url" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantUrl" placeholder="http://127.0.0.1:6333">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="qdrantApiKey" data-i18n="qdrant_api_key"><?= $esc($i18n['qdrant_api_key']) ?></label>
+                                        <input type="password" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantApiKey" autocomplete="off" placeholder="<?= $esc($i18n['qdrant_key_keep']) ?>">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="ec-label" for="qdrantCollection" data-i18n="qdrant_collection"><?= $esc($i18n['qdrant_collection']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantCollection" list="qdrantCollectionsList">
+                                        <datalist id="qdrantCollectionsList"></datalist>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="ec-label" for="qdrantTimeout" data-i18n="qdrant_timeout"><?= $esc($i18n['qdrant_timeout']) ?></label>
+                                        <input type="number" min="5" max="300" class="form-control form-control-sm ec-input" id="qdrantTimeout">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="qdrantEmbedModel" data-i18n="qdrant_embed_model"><?= $esc($i18n['qdrant_embed_model']) ?></label>
+                                        <input type="text" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantEmbedModel" placeholder="bge-m3">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label class="ec-label" for="qdrantEmbedUrl" data-i18n="qdrant_embed_url"><?= $esc($i18n['qdrant_embed_url']) ?></label>
+                                        <input type="url" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantEmbedUrl" placeholder="http://127.0.0.1:11434/api/embed">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="ec-label" for="qdrantEmbedDim" data-i18n="qdrant_embed_dim"><?= $esc($i18n['qdrant_embed_dim']) ?></label>
+                                        <input type="number" min="0" max="4096" class="form-control form-control-sm ec-input" id="qdrantEmbedDim" placeholder="1024">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="ec-label" for="qdrantEmbedBatch" data-i18n="qdrant_embed_batch"><?= $esc($i18n['qdrant_embed_batch']) ?></label>
+                                        <input type="number" min="1" max="64" class="form-control form-control-sm ec-input" id="qdrantEmbedBatch" placeholder="16">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label" for="qdrantEmbedApiKey" data-i18n="qdrant_embed_key"><?= $esc($i18n['qdrant_embed_key']) ?></label>
+                                        <input type="password" class="form-control form-control-sm ec-input" dir="ltr" id="qdrantEmbedApiKey" autocomplete="off" placeholder="<?= $esc($i18n['qdrant_key_keep']) ?>">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="ec-label">&nbsp;</label>
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <span class="ec-setting-name" data-i18n="qdrant_text_index"><?= $esc($i18n['qdrant_text_index']) ?></span>
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" id="qdrantTextIndex">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="qdrantTestBtn" data-i18n="test_connection"><?= $esc($i18n['test_connection']) ?></button>
+                                    <button type="button" class="btn btn-sm ec-btn-outline" id="qdrantCollectionsBtn" data-i18n="qdrant_collections"><?= $esc($i18n['qdrant_collections']) ?></button>
+                                    <span class="small text-secondary" id="qdrantStatus"></span>
+                                    <button type="button" class="btn btn-sm ec-btn-accent ms-auto" id="qdrantSaveBtn" data-i18n="save"><?= $esc($i18n['save']) ?></button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- 4) Access & security -->

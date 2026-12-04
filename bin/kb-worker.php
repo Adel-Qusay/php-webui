@@ -27,7 +27,9 @@ use App\Models\ProviderModel;
 use App\Services\Rag\EmbeddingService;
 use App\Services\Rag\KnowledgeService;
 use App\Services\Rag\OcrService;
+use App\Services\Rag\QdrantService;
 use App\Services\Security\CryptoService;
+use App\Services\Security\SsrfGuard;
 
 Env::load($root . '/.env');
 $config = require $root . '/config/app.php';
@@ -42,18 +44,21 @@ $sleep = isset($options['sleep']) ? max(1, (int) $options['sleep']) : 5;
 $logger = new Logger($config['logs_path']);
 $pdo = Database::connection($config['db_path'], $config['migrations_path']);
 $crypto = new CryptoService($config['storage_path'], (string) Env::get('APP_KEY', ''));
+SsrfGuard::setAllowedHosts($config['ssrf_allowed_hosts'] ?? []);
 
 $knowledgeModel = new KnowledgeModel($pdo);
 $providerModel = new ProviderModel($pdo, $crypto);
 $appSettings = new AppSettingsModel($pdo);
 $ocrService = new OcrService($providerModel, $appSettings);
 $embeddingService = new EmbeddingService($providerModel, $appSettings);
+$qdrantService = new QdrantService($appSettings, $crypto, $knowledgeModel, $logger, $config);
 $knowledgeService = new KnowledgeService(
     $knowledgeModel,
     $providerModel,
     $appSettings,
     $ocrService,
     $embeddingService,
+    $qdrantService,
     $logger,
     $config
 );

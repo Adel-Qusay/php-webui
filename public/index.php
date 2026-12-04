@@ -29,6 +29,7 @@ use App\Services\ContentRenderer\ContentRenderer;
 use App\Services\Rag\EmbeddingService;
 use App\Services\Rag\KnowledgeService;
 use App\Services\Rag\OcrService;
+use App\Services\Rag\QdrantService;
 use App\Services\Security\CryptoService;
 use App\Services\Security\GuestQuota;
 use App\Services\Security\RateLimiter;
@@ -102,12 +103,14 @@ $providerManager = new ProviderManager($providerModel, $appSettingsModel);
 $renderer = new ContentRenderer();
 $ocrService = new OcrService($providerModel, $appSettingsModel);
 $embeddingService = new EmbeddingService($providerModel, $appSettingsModel);
+$qdrantService = new QdrantService($appSettingsModel, $crypto, $knowledgeModel, $logger, $config);
 $knowledgeService = new KnowledgeService(
     $knowledgeModel,
     $providerModel,
     $appSettingsModel,
     $ocrService,
     $embeddingService,
+    $qdrantService,
     $logger,
     $config
 );

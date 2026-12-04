@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Announcement deletion is confirmed with a dialog, refreshes both the admin list and the notification bell, and returns a proper 404 for missing records.
 - Settings modal is responsive between tablet and desktop widths (navigation moves to the top below 992px) and advanced blocks are collapsible for providers, modes, embeddings/OCR, branding, and system settings, preventing horizontal overflow of cards and action buttons.
 - Admin-defined appearance defaults (theme, language, font) are applied to guests, the sign-in/setup page, and every newly created account; existing users keep their own preferences.
+- Optional read-only **Qdrant** integration for large external vector collections: configurable URL/key/timeout/collection, bge-m3 embeddings through Ollama or any `/embed`-compatible endpoint, auto-discovered payload fields, dense + full-text RRF, optional payload text index, and external citations stored separately from local chunks. The collection appears as an optional read-only knowledge base; uploads stay local-only.
 - Sign-out now uses a red danger style, and the notification bell stays hidden entirely when there are no active announcements.
 
 ### Planned

@@ -99,6 +99,9 @@ return static function (
     Flight::route('POST /api/knowledge/search', [$knowledgeController, 'search']);
     Flight::route('GET /api/knowledge/settings', [$knowledgeController, 'getSettings']);
     Flight::route('PUT /api/knowledge/settings', [$knowledgeController, 'saveSettings']);
+    Flight::route('PUT /api/knowledge/qdrant', [$knowledgeController, 'saveQdrantSettings']);
+    Flight::route('POST /api/knowledge/qdrant/test', [$knowledgeController, 'testQdrant']);
+    Flight::route('GET /api/knowledge/qdrant/collections', [$knowledgeController, 'qdrantCollections']);
 
     // Branding, Stats & External Model API
     Flight::route('GET /api/branding/logo', [$settingsController, 'getLogo']);

@@ -245,6 +245,22 @@
         ragMaxContext: document.getElementById('ragMaxContext'),
         ragMaxPages: document.getElementById('ragMaxPages'),
         ragSaveSettingsBtn: document.getElementById('ragSaveSettingsBtn'),
+        qdrantEnabled: document.getElementById('qdrantEnabled'),
+        qdrantUrl: document.getElementById('qdrantUrl'),
+        qdrantApiKey: document.getElementById('qdrantApiKey'),
+        qdrantCollection: document.getElementById('qdrantCollection'),
+        qdrantCollectionsList: document.getElementById('qdrantCollectionsList'),
+        qdrantTimeout: document.getElementById('qdrantTimeout'),
+        qdrantEmbedUrl: document.getElementById('qdrantEmbedUrl'),
+        qdrantEmbedModel: document.getElementById('qdrantEmbedModel'),
+        qdrantEmbedDim: document.getElementById('qdrantEmbedDim'),
+        qdrantEmbedBatch: document.getElementById('qdrantEmbedBatch'),
+        qdrantEmbedApiKey: document.getElementById('qdrantEmbedApiKey'),
+        qdrantTextIndex: document.getElementById('qdrantTextIndex'),
+        qdrantTestBtn: document.getElementById('qdrantTestBtn'),
+        qdrantCollectionsBtn: document.getElementById('qdrantCollectionsBtn'),
+        qdrantSaveBtn: document.getElementById('qdrantSaveBtn'),
+        qdrantStatus: document.getElementById('qdrantStatus'),
         ragToggleBtn: document.getElementById('ragToggleBtn'),
         ragMenu: document.getElementById('ragMenu'),
         ragOptionsList: document.getElementById('ragOptionsList'),
@@ -982,10 +998,15 @@
 
                 msg.sources.forEach((source, index) => {
                     const item = document.createElement('li');
-                    const link = document.createElement('a');
-                    link.href = apiUrl(`/api/knowledge/documents/${source.document_id}/file`);
-                    link.target = '_blank';
-                    link.rel = 'noopener noreferrer';
+                    const isExternal = Number(source.document_id || 0) <= 0;
+                    const link = document.createElement(isExternal ? 'div' : 'a');
+                    if (!isExternal) {
+                        link.href = apiUrl(`/api/knowledge/documents/${source.document_id}/file`);
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                    } else {
+                        link.className = 'ec-ref-external';
+                    }
 
                     const name = document.createElement('span');
                     name.className = 'ec-ref-name';
@@ -1479,7 +1500,14 @@
             meta.className = 'small text-secondary';
             meta.textContent = String(Number(base.documents_count || 0));
 
-            row.append(name, meta);
+            if (base.is_external) {
+                const pill = document.createElement('span');
+                pill.className = 'ec-role-pill';
+                pill.textContent = t('external_readonly', 'External');
+                row.append(name, meta, pill);
+            } else {
+                row.append(name, meta);
+            }
             row.addEventListener('click', () => {
                 state.knowledge.activeId = Number(base.id);
                 state.knowledge.docPage = 0;
@@ -1509,13 +1537,17 @@
         }
 
         if (el.kbReadyHint) {
-            const notes = [];
-            if (!state.knowledge.ocrReady) notes.push(t('ocr_missing', 'No OCR provider configured (DeepSeek key required).'));
-            if (!state.knowledge.embeddingReady) notes.push(t('embedding_missing', 'No Gemini provider configured; keyword search only.'));
-            el.kbReadyHint.textContent = notes.join(' ');
+            if (active && active.is_external) {
+                el.kbReadyHint.textContent = t('external_kb_hint', 'Managed in Qdrant. Uploads are disabled.');
+            } else {
+                const notes = [];
+                if (!state.knowledge.ocrReady) notes.push(t('ocr_missing', 'No OCR provider configured (DeepSeek key required).'));
+                if (!state.knowledge.embeddingReady) notes.push(t('embedding_missing', 'No Gemini provider configured; keyword search only.'));
+                el.kbReadyHint.textContent = notes.join(' ');
+            }
         }
 
-        if (active) {
+        if (active && !active.is_external) {
             loadKnowledgeDocs(true);
         } else {
             state.knowledge.docs = { items: [], total: 0, offset: 0, limit: 20 };
@@ -1577,9 +1609,12 @@
         if (el.kbDocsNext) el.kbDocsNext.disabled = docs.offset + docs.limit >= docs.total;
 
         if (!items.length) {
+            const active = state.knowledge.bases.find((b) => Number(b.id) === Number(state.knowledge.activeId)) || null;
             const empty = document.createElement('div');
             empty.className = 'small text-secondary px-2 py-2';
-            empty.textContent = state.knowledge.docQuery ? t('no_results', 'No results') : t('knowledge_empty', 'No documents yet');
+            empty.textContent = active && active.is_external
+                ? t('external_kb_hint', 'Managed in Qdrant. Uploads are disabled.')
+                : (state.knowledge.docQuery ? t('no_results', 'No results') : t('knowledge_empty', 'No documents yet'));
             el.kbDocsList.appendChild(empty);
             return;
         }
@@ -1822,8 +1857,34 @@
                 providers.filter((p) => (p.capabilities || []).includes('ocr')),
                 s.ocr_provider_id
             );
+            renderQdrantSettings(s.qdrant || {});
         } catch {
             // Admin settings are optional for non-admin users.
+        }
+    }
+
+    function renderQdrantSettings(q) {
+        if (!el.qdrantUrl) return;
+        if (el.qdrantEnabled) el.qdrantEnabled.checked = Boolean(q.enabled);
+        if (el.qdrantUrl) el.qdrantUrl.value = q.url || '';
+        if (el.qdrantTimeout) el.qdrantTimeout.value = String(q.timeout || 60);
+        if (el.qdrantCollection) el.qdrantCollection.value = q.collection || '';
+        if (el.qdrantEmbedUrl) el.qdrantEmbedUrl.value = q.embed_url || '';
+        if (el.qdrantEmbedModel) el.qdrantEmbedModel.value = q.embed_model || '';
+        if (el.qdrantEmbedDim) el.qdrantEmbedDim.value = String(q.embed_dim || 0);
+        if (el.qdrantEmbedBatch) el.qdrantEmbedBatch.value = String(q.embed_batch || 16);
+        if (el.qdrantTextIndex) el.qdrantTextIndex.checked = Boolean(q.text_index);
+        if (el.qdrantApiKey) {
+            el.qdrantApiKey.value = '';
+            el.qdrantApiKey.placeholder = q.has_api_key
+                ? '••••••••'
+                : t('qdrant_key_keep', 'Leave blank to keep the saved key');
+        }
+        if (el.qdrantEmbedApiKey) {
+            el.qdrantEmbedApiKey.value = '';
+            el.qdrantEmbedApiKey.placeholder = q.has_embed_api_key
+                ? '••••••••'
+                : t('qdrant_key_keep', 'Leave blank to keep the saved key');
         }
     }
 
@@ -1875,6 +1936,81 @@
         }
     }
 
+    function qdrantPayload(silent = false) {
+        return {
+            enabled: Boolean(el.qdrantEnabled?.checked),
+            url: (el.qdrantUrl?.value || '').trim(),
+            api_key: (el.qdrantApiKey?.value || '').trim(),
+            timeout: Number(el.qdrantTimeout?.value || 60),
+            collection: (el.qdrantCollection?.value || '').trim(),
+            embed_url: (el.qdrantEmbedUrl?.value || '').trim(),
+            embed_model: (el.qdrantEmbedModel?.value || '').trim(),
+            embed_dim: Number(el.qdrantEmbedDim?.value || 0),
+            embed_batch: Number(el.qdrantEmbedBatch?.value || 16),
+            embed_api_key: (el.qdrantEmbedApiKey?.value || '').trim(),
+            text_index: Boolean(el.qdrantTextIndex?.checked),
+            silent,
+        };
+    }
+
+    async function saveQdrantSettings(silent = false) {
+        const data = await apiFetch('/api/knowledge/qdrant', {
+            method: 'PUT',
+            body: JSON.stringify(qdrantPayload(silent)),
+        });
+
+        if (data.qdrant) {
+            renderQdrantSettings(data.qdrant);
+        }
+        if (!silent) {
+            alertify.success(t('qdrant_saved', 'Qdrant settings saved.'));
+            await loadKnowledge();
+        }
+
+        return data;
+    }
+
+    async function testQdrantConnection() {
+        if (!el.qdrantStatus) return;
+        el.qdrantStatus.textContent = '...';
+        try {
+            await saveQdrantSettings(true);
+            const data = await apiFetch('/api/knowledge/qdrant/test', { method: 'POST' });
+            const collection = data.collection || {};
+            const template = t('qdrant_test_ok', 'Connected: {size} dims · {points} points');
+            el.qdrantStatus.textContent = template
+                .replace('{size}', String(collection.size || 0))
+                .replace('{points}', String(collection.points_count || 0));
+            el.qdrantStatus.classList.remove('text-danger');
+            el.qdrantStatus.classList.add('text-success');
+            alertify.success(t('qdrant_saved', 'Qdrant settings saved.'));
+            await loadKnowledge();
+        } catch (err) {
+            el.qdrantStatus.textContent = err.message;
+            el.qdrantStatus.classList.remove('text-success');
+            el.qdrantStatus.classList.add('text-danger');
+            alertify.error(err.message);
+        }
+    }
+
+    async function loadQdrantCollections() {
+        if (!el.qdrantCollectionsList) return;
+        try {
+            const data = await apiFetch('/api/knowledge/qdrant/collections');
+            el.qdrantCollectionsList.innerHTML = '';
+            (data.collections || []).forEach((name) => {
+                const opt = document.createElement('option');
+                opt.value = String(name);
+                el.qdrantCollectionsList.appendChild(opt);
+            });
+            if (el.qdrantStatus) {
+                el.qdrantStatus.textContent = `${(data.collections || []).length}`;
+            }
+        } catch (err) {
+            alertify.error(err.message);
+        }
+    }
+
     function renderRagMenu() {
         if (!el.ragOptionsList) return;
         el.ragOptionsList.innerHTML = '';
@@ -1909,7 +2045,7 @@
 
             const text = document.createElement('span');
             text.className = 'text-truncate';
-            text.textContent = base.name + (base.is_shared ? ' •' : '');
+            text.textContent = base.name + (base.is_shared ? ' •' : '') + (base.is_external ? ' — Qdrant' : '');
 
             label.append(cb, text);
             el.ragOptionsList.appendChild(label);
@@ -3326,6 +3462,9 @@
         });
 
         el.ragSaveSettingsBtn?.addEventListener('click', saveKnowledgeSettings);
+        el.qdrantSaveBtn?.addEventListener('click', () => saveQdrantSettings(false).catch((err) => alertify.error(err.message)));
+        el.qdrantTestBtn?.addEventListener('click', testQdrantConnection);
+        el.qdrantCollectionsBtn?.addEventListener('click', loadQdrantCollections);
 
         el.adminAddSuggestionBtn?.addEventListener('click', () => addSuggestionEditor({ enabled: true }));
         el.adminInterfaceLang?.addEventListener('change', () => {

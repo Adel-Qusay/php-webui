@@ -85,6 +85,10 @@ final class KnowledgeController
             Response::error('Knowledge base not found.', 404);
             return;
         }
+        if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+            Response::error('This knowledge base is external and read-only.', 422);
+            return;
+        }
 
         $body = $this->readJsonBody();
         if (isset($body['name'])) {
@@ -111,6 +115,10 @@ final class KnowledgeController
         $base = $this->knowledgeService->findBaseForUser($id, (int) $user['id'], $isAdmin, true);
         if ($base === null) {
             Response::error('Knowledge base not found.', 404);
+            return;
+        }
+        if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+            Response::error('This knowledge base is external and read-only.', 422);
             return;
         }
 
@@ -172,6 +180,10 @@ final class KnowledgeController
         $base = $this->knowledgeService->findBaseForUser((int) $doc['kb_id'], (int) $user['id'], $isAdmin, true);
         if ($base === null) {
             Response::error('You cannot index this document.', 403);
+            return;
+        }
+        if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+            Response::error('This knowledge base is external and read-only.', 422);
             return;
         }
 
@@ -411,6 +423,61 @@ final class KnowledgeController
             'ok' => true,
             'settings' => $this->knowledgeService->adminSettings(),
         ]);
+    }
+
+    public function saveQdrantSettings(): void
+    {
+        $admin = $this->auth->requireAdmin();
+        if (!$admin || !$this->auth->requireCsrf()) {
+            return;
+        }
+
+        try {
+            $settings = $this->knowledgeService->saveQdrantSettings($this->readJsonBody());
+        } catch (RuntimeException $e) {
+            Response::error($e->getMessage(), 422);
+            return;
+        }
+
+        Response::json([
+            'ok' => true,
+            'settings' => $this->knowledgeService->adminSettings(),
+            'qdrant' => $settings,
+        ]);
+    }
+
+    public function testQdrant(): void
+    {
+        $admin = $this->auth->requireAdmin();
+        if (!$admin || !$this->auth->requireCsrf()) {
+            return;
+        }
+
+        try {
+            $result = $this->knowledgeService->testQdrant();
+        } catch (RuntimeException $e) {
+            Response::error($e->getMessage(), 422);
+            return;
+        }
+
+        Response::json(['ok' => true] + $result);
+    }
+
+    public function qdrantCollections(): void
+    {
+        $admin = $this->auth->requireAdmin();
+        if (!$admin) {
+            return;
+        }
+
+        try {
+            $collections = $this->knowledgeService->qdrantCollections();
+        } catch (RuntimeException $e) {
+            Response::error($e->getMessage(), 422);
+            return;
+        }
+
+        Response::json(['ok' => true, 'collections' => $collections]);
     }
 
     private function readJsonBody(): array

@@ -63,6 +63,67 @@ final class KnowledgeModel
     }
 
     /**
+     * @param array<int, int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function basesByIds(array $ids): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare('SELECT * FROM knowledge_bases WHERE id IN (' . $placeholders . ')');
+        $stmt->execute($ids);
+
+        return $stmt->fetchAll();
+    }
+
+    public function findExternalBase(): ?array
+    {
+        $row = $this->pdo->query(
+            "SELECT * FROM knowledge_bases WHERE vector_backend = 'qdrant' ORDER BY id ASC LIMIT 1"
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function upsertExternalBase(string $collection): array
+    {
+        $existing = $this->findExternalBase();
+        $name = 'Qdrant: ' . $collection;
+
+        if ($existing !== null) {
+            $stmt = $this->pdo->prepare(
+                "UPDATE knowledge_bases
+                 SET name = :name, vector_collection = :collection, is_shared = 1, user_id = NULL
+                 WHERE id = :id"
+            );
+            $stmt->execute([
+                ':name' => $name,
+                ':collection' => $collection,
+                ':id' => (int) $existing['id'],
+            ]);
+
+            return $this->findBase((int) $existing['id']) ?? [];
+        }
+
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO knowledge_bases (user_id, name, is_shared, vector_backend, vector_collection)
+             VALUES (NULL, :name, 1, 'qdrant', :collection)"
+        );
+        $stmt->execute([':name' => $name, ':collection' => $collection]);
+
+        return $this->findBase((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    public function deleteExternalBases(): void
+    {
+        $this->pdo->exec("DELETE FROM knowledge_bases WHERE vector_backend = 'qdrant'");
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function listDocuments(int $kbId): array
@@ -413,18 +474,40 @@ final class KnowledgeModel
         try {
             $del = $this->pdo->prepare('DELETE FROM message_sources WHERE message_id = :m');
             $del->execute([':m' => $messageId]);
+            $delExt = $this->pdo->prepare('DELETE FROM message_external_sources WHERE message_id = :m');
+            $delExt->execute([':m' => $messageId]);
 
             $ins = $this->pdo->prepare(
                 'INSERT INTO message_sources (message_id, chunk_id, ref_number, cited, score)
                  VALUES (:m, :c, :r, :cited, :s)'
             );
+            $insExt = $this->pdo->prepare(
+                'INSERT INTO message_external_sources (message_id, source_ref, name, page, snippet, score, ref_number, cited)
+                 VALUES (:m, :ref, :name, :page, :snippet, :score, :num, :cited)'
+            );
+
             foreach ($sources as $source) {
-                $ins->execute([
+                $chunkId = (int) ($source['chunk_id'] ?? 0);
+                if ($chunkId > 0) {
+                    $ins->execute([
+                        ':m' => $messageId,
+                        ':c' => $chunkId,
+                        ':r' => (int) ($source['number'] ?? 0),
+                        ':cited' => !empty($source['cited']) ? 1 : 0,
+                        ':s' => (float) $source['score'],
+                    ]);
+                    continue;
+                }
+
+                $insExt->execute([
                     ':m' => $messageId,
-                    ':c' => (int) $source['chunk_id'],
-                    ':r' => (int) ($source['number'] ?? 0),
+                    ':ref' => (string) ($source['external_ref'] ?? ''),
+                    ':name' => mb_substr((string) ($source['name'] ?? 'external source'), 0, 200, 'UTF-8'),
+                    ':page' => (int) ($source['page'] ?? 0),
+                    ':snippet' => mb_substr((string) ($source['snippet'] ?? $source['content'] ?? ''), 0, 400, 'UTF-8'),
+                    ':score' => (float) ($source['score'] ?? 0),
+                    ':num' => (int) ($source['number'] ?? 0),
                     ':cited' => !empty($source['cited']) ? 1 : 0,
-                    ':s' => (float) $source['score'],
                 ]);
             }
 
@@ -465,6 +548,7 @@ final class KnowledgeModel
         foreach ($stmt->fetchAll() as $row) {
             $grouped[(int) $row['message_id']][] = [
                 'chunk_id' => (int) $row['chunk_id'],
+                'external_ref' => '',
                 'document_id' => (int) $row['document_id'],
                 'name' => (string) $row['original_name'],
                 'page' => (int) $row['page'],
@@ -474,6 +558,45 @@ final class KnowledgeModel
                 'snippet' => mb_substr(trim((string) ($row['content'] ?? '')), 0, 220, 'UTF-8'),
             ];
         }
+
+        $extStmt = $this->pdo->prepare(
+            "SELECT message_id, source_ref, name, page, snippet, score, ref_number, cited
+             FROM message_external_sources
+             WHERE message_id IN ({$placeholders})"
+        );
+        $extStmt->execute($messageIds);
+        foreach ($extStmt->fetchAll() as $row) {
+            $grouped[(int) $row['message_id']][] = [
+                'chunk_id' => 0,
+                'external_ref' => (string) ($row['source_ref'] ?? ''),
+                'document_id' => 0,
+                'name' => (string) ($row['name'] ?? ''),
+                'page' => (int) ($row['page'] ?? 0),
+                'score' => (float) ($row['score'] ?? 0),
+                'number' => (int) ($row['ref_number'] ?? 0),
+                'cited' => (int) ($row['cited'] ?? 0) === 1,
+                'snippet' => (string) ($row['snippet'] ?? ''),
+            ];
+        }
+
+        foreach ($grouped as &$sources) {
+            usort($sources, static function (array $a, array $b): int {
+                $an = (int) ($a['number'] ?? 0);
+                $bn = (int) ($b['number'] ?? 0);
+                if ($an !== $bn) {
+                    if ($an === 0) {
+                        return 1;
+                    }
+                    if ($bn === 0) {
+                        return -1;
+                    }
+                    return $an <=> $bn;
+                }
+
+                return (float) $b['score'] <=> (float) $a['score'];
+            });
+        }
+        unset($sources);
 
         return $grouped;
     }

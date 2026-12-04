@@ -24,6 +24,7 @@ final class KnowledgeService
         private AppSettingsModel $appSettings,
         private OcrService $ocrService,
         private EmbeddingService $embeddingService,
+        private QdrantService $qdrantService,
         private Logger $logger,
         private array $config
     ) {
@@ -77,6 +78,7 @@ final class KnowledgeService
         $bases = $this->knowledgeModel->listBases($userId, $isAdmin);
         foreach ($bases as &$base) {
             $base['is_shared'] = (int) $base['is_shared'] === 1;
+            $base['is_external'] = (string) ($base['vector_backend'] ?? 'local') === 'qdrant';
             $base['can_write'] = $this->canWriteBase($base, $userId, $isAdmin);
         }
 
@@ -85,6 +87,9 @@ final class KnowledgeService
 
     public function canWriteBase(array $base, int $userId, bool $isAdmin): bool
     {
+        if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+            return false;
+        }
         if ((int) ($base['is_shared'] ?? 0) === 1) {
             return $isAdmin;
         }
@@ -140,6 +145,10 @@ final class KnowledgeService
      */
     public function createDocument(array $base, int $userId, array $file): array
     {
+        if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+            throw new RuntimeException('This knowledge base is external and read-only.');
+        }
+
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             throw new RuntimeException('File upload failed.');
         }
@@ -327,11 +336,24 @@ final class KnowledgeService
             return $empty;
         }
 
+        $externalSelected = false;
+        $localKbIds = [];
+        foreach ($this->knowledgeModel->basesByIds($kbIds) as $base) {
+            if ((string) ($base['vector_backend'] ?? 'local') === 'qdrant') {
+                $externalSelected = true;
+            } else {
+                $localKbIds[] = (int) $base['id'];
+            }
+        }
+        if ($localKbIds === [] && !$externalSelected) {
+            return $empty;
+        }
+
         $ftsRows = [];
         $match = $this->buildMatchQuery($query);
-        if ($match !== '') {
+        if ($localKbIds !== [] && $match !== '') {
             try {
-                $ftsRows = $this->knowledgeModel->searchFts($kbIds, $match, 200);
+                $ftsRows = $this->knowledgeModel->searchFts($localKbIds, $match, 200);
             } catch (\Throwable $e) {
                 $this->logger->error('Knowledge FTS query failed', ['error' => $e->getMessage()]);
             }
@@ -346,14 +368,14 @@ final class KnowledgeService
         }
 
         $vectorRank = [];
-        if ($this->embeddingService->isConfigured()) {
+        if ($localKbIds !== [] && $this->embeddingService->isConfigured()) {
             try {
                 $vectors = $this->embeddingService->embed([$query]);
                 $queryVector = $vectors[0] ?? null;
                 if (is_array($queryVector) && $queryVector !== []) {
                     $rows = $ftsRank !== []
                         ? $this->knowledgeModel->chunksWithEmbeddingsByIds(array_keys($ftsRank))
-                        : $this->knowledgeModel->allChunksWithEmbeddings($kbIds);
+                        : $this->knowledgeModel->allChunksWithEmbeddings($localKbIds);
 
                     $scores = [];
                     foreach ($rows as $row) {
@@ -385,10 +407,6 @@ final class KnowledgeService
         }
 
         $ids = array_unique(array_merge(array_keys($ftsRank), array_keys($vectorRank)));
-        if ($ids === []) {
-            return $empty;
-        }
-
         $ranked = [];
         foreach ($ids as $id) {
             $score = 0.0;
@@ -402,26 +420,91 @@ final class KnowledgeService
         }
         arsort($ranked);
 
+        $candidates = [];
+        $localRank = 0;
+        foreach ($ranked as $id => $score) {
+            $row = $meta[$id] ?? null;
+            if ($row === null) {
+                continue;
+            }
+            $content = trim((string) ($row['content'] ?? ''));
+            if ($content === '') {
+                continue;
+            }
+            $candidates[] = [
+                'kind' => 'local',
+                'content' => $content,
+                'chunk_id' => (int) $id,
+                'external_ref' => '',
+                'document_id' => (int) ($row['document_id'] ?? 0),
+                'name' => (string) ($row['original_name'] ?? 'document'),
+                'page' => (int) ($row['page'] ?? 0),
+                'score' => 1.0 / (self::RRF_K + $localRank + 1),
+            ];
+            $localRank++;
+        }
+
+        if ($externalSelected && $this->qdrantService->isEnabled()) {
+            try {
+                $qdrantSettings = $this->qdrantService->settings();
+                $map = $qdrantSettings['payload_map'];
+                $textKey = (string) ($map['text'] ?? '');
+                $nameKey = (string) ($map['name'] ?? '');
+                $pageKey = (string) ($map['page'] ?? '');
+
+                $points = $this->qdrantService->search($query, max($this->topK() * 2, 20));
+                $externalRank = 0;
+                foreach ($points as $point) {
+                    $payload = is_array($point['payload'] ?? null) ? $point['payload'] : [];
+                    $content = $textKey !== '' ? trim((string) ($payload[$textKey] ?? '')) : '';
+                    if ($content === '') {
+                        $content = trim((string) ($payload['document'] ?? ''));
+                    }
+                    if ($content === '') {
+                        continue;
+                    }
+
+                    $name = $nameKey !== '' ? trim((string) ($payload[$nameKey] ?? '')) : '';
+                    if ($name === '') {
+                        $name = 'Qdrant source';
+                    }
+
+                    $candidates[] = [
+                        'kind' => 'external',
+                        'content' => $content,
+                        'chunk_id' => 0,
+                        'external_ref' => (string) ($point['id'] ?? ''),
+                        'document_id' => 0,
+                        'name' => $name,
+                        'page' => $pageKey !== '' ? (int) ($payload[$pageKey] ?? 0) : 0,
+                        'score' => 1.0 / (self::RRF_K + $externalRank + 1),
+                    ];
+                    $externalRank++;
+                }
+            } catch (\Throwable $e) {
+                $this->logger->error('Qdrant retrieval failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if ($candidates === []) {
+            return $empty;
+        }
+
+        usort($candidates, static function (array $a, array $b): int {
+            return (float) $b['score'] <=> (float) $a['score'];
+        });
+
         $sources = [];
         $lines = [];
         $tokens = 0;
         $maxTokens = $this->maxContextTokens();
 
-        foreach ($ranked as $id => $score) {
+        foreach ($candidates as $candidate) {
             if (count($sources) >= $this->topK()) {
                 break;
             }
 
-            $row = $meta[$id] ?? null;
-            if ($row === null) {
-                continue;
-            }
-
-            $content = trim((string) ($row['content'] ?? ''));
-            if ($content === '') {
-                continue;
-            }
-
+            $content = (string) $candidate['content'];
             $estimated = max(1, (int) ceil(mb_strlen($content, 'UTF-8') / 4));
             if ($tokens + $estimated > $maxTokens && $sources !== []) {
                 break;
@@ -429,15 +512,16 @@ final class KnowledgeService
 
             $tokens += $estimated;
             $number = count($sources) + 1;
-            $name = (string) ($row['original_name'] ?? 'document');
-            $page = (int) ($row['page'] ?? 0);
+            $name = (string) $candidate['name'];
+            $page = (int) $candidate['page'];
 
             $sources[] = [
-                'chunk_id' => (int) $id,
-                'document_id' => (int) ($row['document_id'] ?? 0),
+                'chunk_id' => (int) $candidate['chunk_id'],
+                'external_ref' => (string) $candidate['external_ref'],
+                'document_id' => (int) $candidate['document_id'],
                 'name' => $name,
                 'page' => $page,
-                'score' => round($score, 6),
+                'score' => round((float) $candidate['score'], 6),
                 'number' => $number,
                 'snippet' => mb_substr($content, 0, 220, 'UTF-8'),
             ];
@@ -540,6 +624,7 @@ final class KnowledgeService
             'embedding_ready' => $this->embeddingService->isConfigured(),
             'ocr_ready' => $this->ocrService->isConfigured(),
             'providers' => $providers,
+            'qdrant' => $this->qdrantService->publicSettings(),
         ];
     }
 
@@ -596,6 +681,36 @@ final class KnowledgeService
         if ($updates !== []) {
             $this->appSettings->setMany($updates);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function saveQdrantSettings(array $data): array
+    {
+        return $this->qdrantService->saveSettings($data);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function testQdrant(): array
+    {
+        return $this->qdrantService->test();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function qdrantCollections(): array
+    {
+        return $this->qdrantService->collections();
+    }
+
+    public function qdrantEnabled(): bool
+    {
+        return $this->qdrantService->isEnabled();
     }
 
     /**

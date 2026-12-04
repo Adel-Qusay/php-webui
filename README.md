@@ -126,7 +126,7 @@ It fits neatly on a modest VPS (1 vCPU / 1 GB RAM is enough for a small team), b
 - Registration toggle and platform-wide settings.
 - Optional guest access: visitors can chat without an account under a daily message quota, and guest conversations are never stored.
 - Per-user daily token limit enforced before every chat/edit/regenerate request (including private chats), backed by a daily usage ledger; today's usage is shown in Account statistics.
-- Knowledge bases: shared (admin-managed) and personal, with rename, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision) and embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers).
+- Knowledge bases: shared (admin-managed) and personal, with rename, pluggable OCR (DeepSeek, Gemini, OpenAI-compatible vision), embeddings (Gemini or any OpenAI-compatible `/embeddings`, including local servers), and an optional **read-only Qdrant** collection for large external vector indexes.
 - Settings organized into five sections: **Appearance & customization**, **Account**, **Artificial intelligence** (providers, modes, embeddings & OCR), **Access & security** (users, external API, guardrails), and **System management** (statistics, maintenance, registration, guests, quotas, announcements). Each section starts with a title and short description and groups related options into cards, with advanced options collapsed by default. Admins can also set default theme, language, and font for guests and new accounts.
 - External REST API toggle with a rotatable bearer token.
 - Admin announcements: broadcast a message to everyone, registered users only, or guests only; it appears once as a popup and stays in the notification bell. Optional schedule, type, and dismissibility, with per-viewer read tracking and admin delete from the list.
@@ -292,6 +292,25 @@ Enable **Strict knowledge mode** in *Settings → Embeddings & OCR* to keep answ
 - answers that do not cite any source are marked with a visible warning.
 
 Strict mode is enforced through the prompt and retrieval guards. For high-stakes material (exams, regulations), review answers or add an external verification step; no LLM can guarantee perfect containment.
+
+### External vector search (Qdrant)
+
+You can attach a **read-only** Qdrant collection as an optional knowledge base. The application never writes to Qdrant; it only embeds the query and reads results.
+
+1. Run Qdrant locally (for example on `http://127.0.0.1:6333`) and prepare a collection (the example uses `edupedia_model_1` with **1024** dimensions and `Cosine` distance).
+2. Run the same embedding model used to build the collection. For `bge-m3`, Ollama works well:
+   ```bash
+   ollama pull bge-m3
+   ```
+   Use `http://127.0.0.1:11434/api/embed` as the embedding endpoint.
+3. Allow local hosts in `.env`:
+   ```
+   SSRF_ALLOWED_HOSTS=127.0.0.1:11434,127.0.0.1:6333
+   ```
+4. Open **Settings → Artificial intelligence → Qdrant**, enable it, fill the URL, collection, embedding endpoint/model/dimension, then press **Test connection**.
+5. The collection appears in the knowledge panel as an external, read-only base. Select it in the chat to include its results.
+
+Expected payload fields (auto-discovered): `text`, `source`, `page`. Results are fused with local FTS5 retrieval using reciprocal rank fusion, so local and external bases can be used together. When Qdrant is unreachable, the app logs the error and continues with local results.
 
 ---
 

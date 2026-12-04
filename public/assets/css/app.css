@@ -1171,6 +1171,11 @@ body {
 .ec-ref-list a:hover {
     color: var(--ec-accent);
 }
+.ec-ref-external {
+    color: var(--ec-text-secondary);
+    display: block;
+    min-width: 0;
+}
 .ec-ref-name {
     font-weight: 600;
     overflow-wrap: anywhere;
